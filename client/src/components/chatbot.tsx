@@ -218,8 +218,17 @@ export function Chatbot() {
           display: flex;
           flex-direction: column;
           min-height: 100vh;
+          min-height: 100dvh;
           position: fixed;
-          inset: 0;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          padding-top: env(safe-area-inset-top, 0);
+          padding-left: env(safe-area-inset-left, 0);
+          padding-right: env(safe-area-inset-right, 0);
+          padding-bottom: env(safe-area-inset-bottom, 0);
+          box-sizing: border-box;
         }
         
         .luna-app::before {
@@ -570,8 +579,7 @@ export function Chatbot() {
           }
           
           .luna-input-container {
-            padding: 1rem;
-            padding-bottom: env(safe-area-inset-bottom, 1rem);
+            padding: 0.8rem 1rem;
           }
           
           .luna-btn-mic,
