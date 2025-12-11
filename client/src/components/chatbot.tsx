@@ -4,6 +4,17 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 import spotifyLogo from "@assets/spotifylogo_1765470218386.png";
 import type { NowPlayingResponse } from "@shared/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface Message {
   id: number;
@@ -114,6 +125,15 @@ export function Chatbot() {
   const prevMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/player/previous"),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] }),
+  });
+
+  const clearChatMutation = useMutation({
+    mutationFn: () => apiRequest("DELETE", "/api/chat/history"),
+    onSuccess: () => {
+      setMessages([WELCOME_MESSAGE]);
+      setHistoryLoaded(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/history"] });
+    },
   });
 
   const sendMessage = useCallback((messageText: string) => {
@@ -831,6 +851,38 @@ export function Chatbot() {
             </div>
             <span className="luna-logo-text">Luna</span>
           </div>
+          
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button 
+                className="luna-header-btn" 
+                data-testid="button-new-chat"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  <line x1="12" y1="8" x2="12" y2="14"></line>
+                  <line x1="9" y1="11" x2="15" y2="11"></line>
+                </svg>
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="luna-alert-dialog">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Neuer Chat starten?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Der bisherige Chatverlauf wird unwiderruflich gelöscht. Bist du sicher?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-clear">Abbrechen</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => clearChatMutation.mutate()}
+                  data-testid="button-confirm-clear"
+                >
+                  Ja, Chat löschen
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           
           <button 
             className="luna-header-btn" 

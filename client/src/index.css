@@ -371,3 +371,17 @@
   width: 24px;
   height: 24px;
 }
+
+.luna-alert-dialog {
+  background: linear-gradient(145deg, rgba(30, 20, 50, 0.98), rgba(20, 10, 35, 0.98));
+  border: 1px solid rgba(138, 43, 226, 0.3);
+  color: #ffffff;
+}
+
+.luna-alert-dialog [data-slot="alert-dialog-title"] {
+  color: #ffffff;
+}
+
+.luna-alert-dialog [data-slot="alert-dialog-description"] {
+  color: rgba(255, 255, 255, 0.7);
+}
