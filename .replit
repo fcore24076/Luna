@@ -40,3 +40,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["spotify:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+ALLOWED_LOGIN_EMAIL = "fcore2407@gmail.com"

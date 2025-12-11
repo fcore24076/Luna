@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Chatbot } from "@/components/chatbot";
+import { useAuth } from "@/hooks/useAuth";
 import type { NowPlayingResponse } from "@shared/types";
 
 function formatTime(ms: number): string {
@@ -30,7 +31,35 @@ function LoadingState() {
   );
 }
 
-function LoginCard() {
+function ReplitLoginCard() {
+  return (
+    <Card className="w-full max-w-md">
+      <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
+        <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
+          <LogIn className="w-12 h-12 text-primary" />
+        </div>
+        <div className="text-center space-y-2">
+          <h2 className="text-xl font-semibold" data-testid="text-login-title">
+            Willkommen
+          </h2>
+          <p className="text-muted-foreground text-sm" data-testid="text-login-subtitle">
+            Melden Sie sich mit Google an, um fortzufahren
+          </p>
+        </div>
+        <Button 
+          size="lg" 
+          onClick={() => window.location.href = '/api/replit-login'}
+          data-testid="button-replit-login"
+        >
+          <LogIn className="w-4 h-4 mr-2" />
+          Mit Google anmelden
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SpotifyLoginCard() {
   return (
     <Card className="w-full max-w-md">
       <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
@@ -38,20 +67,20 @@ function LoginCard() {
           <SiSpotify className="w-12 h-12 text-primary" />
         </div>
         <div className="text-center space-y-2">
-          <h2 className="text-xl font-semibold" data-testid="text-login-title">
+          <h2 className="text-xl font-semibold" data-testid="text-spotify-login-title">
             Mit Spotify verbinden
           </h2>
-          <p className="text-muted-foreground text-sm" data-testid="text-login-subtitle">
-            Melden Sie sich an, um Ihren aktuellen Song anzuzeigen
+          <p className="text-muted-foreground text-sm" data-testid="text-spotify-login-subtitle">
+            Verbinden Sie Ihr Spotify-Konto, um Ihren aktuellen Song anzuzeigen
           </p>
         </div>
         <Button 
           size="lg" 
           onClick={() => window.location.href = '/api/login'}
-          data-testid="button-login"
+          data-testid="button-spotify-login"
         >
-          <LogIn className="w-4 h-4 mr-2" />
-          Mit Spotify anmelden
+          <SiSpotify className="w-4 h-4 mr-2" />
+          Mit Spotify verbinden
         </Button>
       </CardContent>
     </Card>
@@ -240,27 +269,45 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
 }
 
 export default function Home() {
-  const { data: authStatus } = useQuery<{ authenticated: boolean }>({
+  const { user: replitUser, isLoading: replitLoading, isAuthenticated: replitAuthenticated } = useAuth();
+  
+  const { data: spotifyStatus } = useQuery<{ authenticated: boolean }>({
     queryKey: ['/api/auth/status'],
     refetchInterval: 10000,
+    enabled: replitAuthenticated,
   });
 
   const { data, isLoading, error } = useQuery<NowPlayingResponse>({
     queryKey: ['/api/now-playing'],
     refetchInterval: 5000,
-    enabled: authStatus?.authenticated === true,
+    enabled: replitAuthenticated && spotifyStatus?.authenticated === true,
   });
 
   const logoutMutation = useMutation({
-    mutationFn: () => apiRequest('POST', '/api/logout'),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/status'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    mutationFn: async () => {
+      await apiRequest('POST', '/api/logout');
+      window.location.href = '/api/replit-logout';
     },
   });
 
-  const isAuthenticated = authStatus?.authenticated;
+  const spotifyAuthenticated = spotifyStatus?.authenticated;
   const isAuthError = error && (error as any)?.message?.includes('401');
+
+  if (replitLoading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
+        <LoadingState />
+      </div>
+    );
+  }
+
+  if (!replitAuthenticated) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
+        <ReplitLoginCard />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
@@ -269,23 +316,22 @@ export default function Home() {
         <span className="font-semibold text-lg">Now Playing</span>
       </div>
 
-      {isAuthenticated && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute top-6 right-6"
-          onClick={() => logoutMutation.mutate()}
-          data-testid="button-logout"
-        >
-          <LogOut className="w-5 h-5" />
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute top-6 right-6"
+        onClick={() => logoutMutation.mutate()}
+        disabled={logoutMutation.isPending}
+        data-testid="button-logout"
+      >
+        <LogOut className="w-5 h-5" />
+      </Button>
 
-      {!isAuthenticated && !isLoading && <LoginCard />}
+      {!spotifyAuthenticated && <SpotifyLoginCard />}
       
-      {isAuthenticated && isLoading && <LoadingState />}
+      {spotifyAuthenticated && isLoading && <LoadingState />}
       
-      {isAuthenticated && error && !isAuthError && (
+      {spotifyAuthenticated && error && !isAuthError && (
         <Card className="w-full max-w-md">
           <CardContent className="flex flex-col items-center justify-center p-12 gap-4">
             <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -303,13 +349,13 @@ export default function Home() {
         </Card>
       )}
 
-      {isAuthenticated && data && !isLoading && <NowPlayingCard data={data} />}
+      {spotifyAuthenticated && data && !isLoading && <NowPlayingCard data={data} />}
 
       <p className="absolute bottom-6 text-xs text-muted-foreground/50">
         Aktualisiert alle 5 Sekunden
       </p>
 
-      {isAuthenticated && <Chatbot />}
+      {spotifyAuthenticated && <Chatbot />}
     </div>
   );
 }

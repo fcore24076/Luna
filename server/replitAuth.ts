@@ -51,6 +51,8 @@ function updateUserSession(
   user.expires_at = user.claims?.exp;
 }
 
+const ALLOWED_EMAIL = process.env.ALLOWED_LOGIN_EMAIL || "";
+
 async function upsertUser(claims: any) {
   await storage.upsertUser({
     id: claims["sub"],
@@ -59,6 +61,11 @@ async function upsertUser(claims: any) {
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
   });
+}
+
+export function isAllowedEmail(email: string | null | undefined): boolean {
+  if (!ALLOWED_EMAIL) return true;
+  return email?.toLowerCase() === ALLOWED_EMAIL.toLowerCase();
 }
 
 export async function setupAuth(app: Express) {
@@ -117,9 +124,25 @@ export async function setupAuth(app: Express) {
 
   app.get("/api/replit-callback", (req, res, next) => {
     const strategyName = ensureStrategy(req);
-    passport.authenticate(strategyName, {
-      successReturnToOrRedirect: "/",
-      failureRedirect: "/api/replit-login",
+    passport.authenticate(strategyName, (err: any, user: any, info: any) => {
+      if (err) {
+        return res.redirect("/api/replit-login");
+      }
+      if (!user) {
+        return res.redirect("/api/replit-login");
+      }
+      
+      const email = user.claims?.email;
+      if (!isAllowedEmail(email)) {
+        return res.redirect("/coming-soon");
+      }
+      
+      req.logIn(user, (loginErr) => {
+        if (loginErr) {
+          return res.redirect("/api/replit-login");
+        }
+        return res.redirect("/");
+      });
     })(req, res, next);
   });
 
