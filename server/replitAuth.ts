@@ -118,25 +118,35 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/replit-callback", (req, res, next) => {
-    const strategyName = ensureStrategy(req);
-    passport.authenticate(strategyName, (err: any, user: any, info: any) => {
-      if (err) {
-        console.error("Replit auth error:", err);
-        return res.redirect("/api/replit-login");
-      }
-      if (!user) {
-        console.error("No user returned from auth");
-        return res.redirect("/api/replit-login");
-      }
-      
-      req.logIn(user, (loginErr) => {
-        if (loginErr) {
-          console.error("Login error:", loginErr);
-          return res.redirect("/api/replit-login");
+    try {
+      const strategyName = ensureStrategy(req);
+      passport.authenticate(strategyName, (err: any, user: any, info: any) => {
+        try {
+          if (err) {
+            console.error("Replit auth error:", err);
+            return res.status(500).json({ error: "Auth error: " + (err?.message || err) });
+          }
+          if (!user) {
+            console.error("No user returned from auth");
+            return res.status(401).json({ error: "No user returned from auth" });
+          }
+          
+          req.logIn(user, (loginErr) => {
+            if (loginErr) {
+              console.error("Login error:", loginErr);
+              return res.status(500).json({ error: "Login error: " + (loginErr?.message || loginErr) });
+            }
+            return res.redirect("/");
+          });
+        } catch (cbErr) {
+          console.error("Callback error:", cbErr);
+          return res.status(500).json({ error: "Callback error: " + (cbErr as any)?.message || cbErr });
         }
-        return res.redirect("/");
-      });
-    })(req, res, next);
+      })(req, res, next);
+    } catch (e) {
+      console.error("Replit callback exception:", e);
+      return res.status(500).json({ error: "Exception: " + (e as any)?.message || e });
+    }
   });
 
   app.get("/api/replit-logout", (req, res) => {
