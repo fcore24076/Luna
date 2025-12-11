@@ -1,0 +1,193 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { MessageCircle, Send, X, Bot, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+interface Message {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  action?: string | null;
+  actionExecuted?: boolean;
+}
+
+interface ChatResponse {
+  response: string;
+  action: string | null;
+  actionExecuted: boolean;
+  actionError: string | null;
+}
+
+export function Chatbot() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    { id: 0, role: "assistant", content: "Hallo! Ich bin dein Musik-Assistent. Sag mir, was du hören möchtest - z.B. 'Play', 'Pause', 'Nächster Song' oder 'Vorheriger Song'." }
+  ]);
+  const [input, setInput] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const chatMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const res = await apiRequest("POST", "/api/chat", { message });
+      return res.json() as Promise<ChatResponse>;
+    },
+    onSuccess: (data) => {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          content: data.response,
+          action: data.action,
+          actionExecuted: data.actionExecuted,
+        },
+      ]);
+      if (data.actionExecuted) {
+        queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] });
+      }
+    },
+    onError: () => {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          content: "Entschuldigung, etwas ist schiefgelaufen. Bitte versuche es erneut.",
+        },
+      ]);
+    },
+  });
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    if (isOpen && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isOpen]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || chatMutation.isPending) return;
+
+    const userMessage = input.trim();
+    setMessages((prev) => [
+      ...prev,
+      { id: Date.now(), role: "user", content: userMessage },
+    ]);
+    setInput("");
+    chatMutation.mutate(userMessage);
+  };
+
+  if (!isOpen) {
+    return (
+      <Button
+        size="icon"
+        className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg z-50"
+        onClick={() => setIsOpen(true)}
+        data-testid="button-open-chat"
+      >
+        <MessageCircle className="w-6 h-6" />
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="fixed bottom-6 right-6 w-80 md:w-96 h-[28rem] flex flex-col shadow-xl z-50">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 border-b">
+        <div className="flex items-center gap-2">
+          <Bot className="w-5 h-5 text-primary" />
+          <span className="font-semibold text-sm">Musik-Assistent</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setIsOpen(false)}
+          data-testid="button-close-chat"
+        >
+          <X className="w-4 h-4" />
+        </Button>
+      </CardHeader>
+      
+      <CardContent className="flex-1 p-0 overflow-hidden">
+        <ScrollArea className="h-full p-3" ref={scrollRef}>
+          <div className="flex flex-col gap-3">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex items-start gap-2 ${
+                  msg.role === "user" ? "flex-row-reverse" : ""
+                }`}
+              >
+                <div
+                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted"
+                  }`}
+                >
+                  {msg.role === "user" ? (
+                    <User className="w-4 h-4" />
+                  ) : (
+                    <Bot className="w-4 h-4" />
+                  )}
+                </div>
+                <div
+                  className={`px-3 py-2 rounded-lg text-sm max-w-[75%] ${
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted"
+                  }`}
+                  data-testid={`message-${msg.role}-${msg.id}`}
+                >
+                  {msg.content}
+                </div>
+              </div>
+            ))}
+            {chatMutation.isPending && (
+              <div className="flex items-start gap-2">
+                <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center shrink-0">
+                  <Bot className="w-4 h-4" />
+                </div>
+                <div className="px-3 py-2 rounded-lg bg-muted text-sm">
+                  <span className="animate-pulse">Schreibe...</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+      </CardContent>
+
+      <form
+        onSubmit={handleSubmit}
+        className="p-3 border-t flex gap-2"
+      >
+        <Input
+          ref={inputRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Nachricht eingeben..."
+          disabled={chatMutation.isPending}
+          data-testid="input-chat-message"
+        />
+        <Button
+          type="submit"
+          size="icon"
+          disabled={!input.trim() || chatMutation.isPending}
+          data-testid="button-send-message"
+        >
+          <Send className="w-4 h-4" />
+        </Button>
+      </form>
+    </Card>
+  );
+}

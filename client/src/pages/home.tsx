@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Chatbot } from "@/components/chatbot";
 import type { NowPlayingResponse } from "@shared/types";
 
 function formatTime(ms: number): string {
@@ -307,6 +308,8 @@ export default function Home() {
       <p className="absolute bottom-6 text-xs text-muted-foreground/50">
         Aktualisiert alle 5 Sekunden
       </p>
+
+      {isAuthenticated && <Chatbot />}
     </div>
   );
 }

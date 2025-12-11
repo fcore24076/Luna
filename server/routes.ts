@@ -4,6 +4,57 @@ import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout, spotifyApiRequest } from "./spotify";
 import type { NowPlayingResponse } from "@shared/types";
 
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
+
+async function callGroq(messages: { role: string; content: string }[]): Promise<string> {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: "llama-3.1-8b-instant",
+      messages,
+      max_tokens: 150,
+      temperature: 0.3,
+    }),
+  });
+  
+  if (!response.ok) {
+    throw new Error(`Groq API error: ${response.statusText}`);
+  }
+  
+  const data = await response.json();
+  return data.choices[0]?.message?.content || "";
+}
+
+async function parseSpotifyCommand(userMessage: string): Promise<{ action: string | null; response: string }> {
+  const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Analysiere die Nachricht und bestimme die Aktion.
+
+Mögliche Aktionen:
+- "play" - wenn der Nutzer abspielen/play/weiter spielen möchte
+- "pause" - wenn der Nutzer pausieren/stoppen möchte  
+- "next" - wenn der Nutzer den nächsten Song/skip/weiter möchte
+- "previous" - wenn der Nutzer den vorherigen Song/zurück möchte
+- null - wenn keine Aktion erkannt wird
+
+Antworte NUR im JSON-Format:
+{"action": "play|pause|next|previous|null", "response": "Kurze freundliche Antwort auf Deutsch"}`;
+
+  const result = await callGroq([
+    { role: "system", content: systemPrompt },
+    { role: "user", content: userMessage },
+  ]);
+  
+  try {
+    const parsed = JSON.parse(result);
+    return { action: parsed.action, response: parsed.response };
+  } catch {
+    return { action: null, response: result };
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -169,6 +220,64 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error: any) {
       console.error("Previous error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Chatbot endpoint
+  app.post("/api/chat", async (req, res) => {
+    if (!(await isAuthenticated())) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    const { message } = req.body;
+    
+    if (!message || typeof message !== "string") {
+      return res.status(400).json({ error: "Message required" });
+    }
+    
+    if (!GROQ_API_KEY) {
+      return res.status(500).json({ error: "Groq API not configured" });
+    }
+    
+    try {
+      const { action, response } = await parseSpotifyCommand(message);
+      let actionExecuted = false;
+      let actionError: string | null = null;
+      
+      if (action && await isAuthenticated()) {
+        try {
+          switch (action) {
+            case "play":
+              await spotifyApiRequest("/play", "PUT");
+              actionExecuted = true;
+              break;
+            case "pause":
+              await spotifyApiRequest("/pause", "PUT");
+              actionExecuted = true;
+              break;
+            case "next":
+              await spotifyApiRequest("/next", "POST");
+              actionExecuted = true;
+              break;
+            case "previous":
+              await spotifyApiRequest("/previous", "POST");
+              actionExecuted = true;
+              break;
+          }
+        } catch (err: any) {
+          actionError = err.message;
+        }
+      }
+      
+      res.json({
+        response,
+        action,
+        actionExecuted,
+        actionError,
+      });
+    } catch (error: any) {
+      console.error("Chat error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });
