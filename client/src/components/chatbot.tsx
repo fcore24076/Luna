@@ -257,6 +257,11 @@ export function Chatbot() {
           z-index: 100;
         }
         
+        .luna-header-spacer {
+          width: 44px;
+          height: 44px;
+        }
+        
         .luna-header-btn {
           background: var(--glass-bg);
           color: var(--text-light);
@@ -562,7 +567,7 @@ export function Chatbot() {
           }
           
           .luna-input-container {
-            padding: 0.8rem 1rem;
+            padding: 0.8rem 1rem 2rem 1rem;
           }
           
           .luna-btn-mic,
@@ -613,6 +618,11 @@ export function Chatbot() {
             width: 36px;
             height: 36px;
             font-size: 1rem;
+          }
+          
+          .luna-header-spacer {
+            width: 36px;
+            height: 36px;
           }
         }
         
@@ -748,13 +758,7 @@ export function Chatbot() {
       
       <div className="luna-app" data-testid="chatbot-container">
         <header className="luna-header">
-          <button className="luna-header-btn" data-testid="button-menu">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
+          <div className="luna-header-spacer"></div>
           
           <div className="luna-logo">
             <div className="luna-logo-icon">
