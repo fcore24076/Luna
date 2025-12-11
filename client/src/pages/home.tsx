@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Music, Pause, Volume2, LogIn, LogOut, Play, SkipBack, SkipForward } from "lucide-react";
+import { Music, Pause, LogOut, Play, SkipBack, SkipForward, LogIn } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +31,7 @@ function LoadingState() {
   );
 }
 
-function ReplitLoginCard() {
+function LoginCard() {
   return (
     <Card className="w-full max-w-md">
       <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
@@ -43,13 +43,13 @@ function ReplitLoginCard() {
             Willkommen
           </h2>
           <p className="text-muted-foreground text-sm" data-testid="text-login-subtitle">
-            Melden Sie sich mit Google an, um fortzufahren
+            Melden Sie sich an, um Ihre aktuelle Musik zu sehen
           </p>
         </div>
         <Button 
           size="lg" 
           onClick={() => window.location.href = '/api/replit-login'}
-          data-testid="button-replit-login"
+          data-testid="button-login"
         >
           <LogIn className="w-4 h-4 mr-2" />
           Mit Google anmelden
@@ -99,7 +99,7 @@ function EmptyState() {
             Nichts wird abgespielt
           </h2>
           <p className="text-muted-foreground text-sm" data-testid="text-empty-subtitle">
-            Starte einen Song in Spotify und er wird hier angezeigt
+            Starten Sie einen Song in Spotify
           </p>
         </div>
       </CardContent>
@@ -174,42 +174,26 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
           }`}
           data-testid="status-playback"
         >
-          {isPlaying ? (
-            <>
-              <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-              <span className="text-xs font-medium">Live</span>
-            </>
-          ) : (
-            <>
-              <Pause className="w-3.5 h-3.5" />
-              <span className="text-xs font-medium">Pausiert</span>
-            </>
-          )}
+          <div className={`w-2 h-2 rounded-full ${isPlaying ? 'bg-primary-foreground' : 'bg-muted-foreground'}`} />
+          <span className="text-xs font-medium">
+            {isPlaying ? 'Wird abgespielt' : 'Pausiert'}
+          </span>
         </div>
       </div>
 
-      <div className="flex flex-col items-center text-center gap-1 w-full px-4">
-        <h1 
-          className="text-2xl md:text-3xl font-bold truncate max-w-full"
-          data-testid="text-track-name"
-        >
+      <div className="text-center space-y-1 w-full">
+        <h2 className="text-2xl font-bold line-clamp-2" data-testid="text-track-name">
           {track.name}
-        </h1>
-        <p 
-          className="text-base md:text-lg font-medium text-muted-foreground truncate max-w-full"
-          data-testid="text-artist-name"
-        >
+        </h2>
+        <p className="text-muted-foreground" data-testid="text-artist-name">
           {artistNames}
         </p>
-        <p 
-          className="text-sm text-muted-foreground/70 truncate max-w-full"
-          data-testid="text-album-name"
-        >
+        <p className="text-sm text-muted-foreground/75" data-testid="text-album-name">
           {track.album.name}
         </p>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center justify-center gap-3">
         <Button
           variant="ghost"
           size="icon"
@@ -269,18 +253,18 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
 }
 
 export default function Home() {
-  const { user: replitUser, isLoading: replitLoading, isAuthenticated: replitAuthenticated } = useAuth();
+  const { isLoading: authLoading, isAuthenticated } = useAuth();
   
   const { data: spotifyStatus } = useQuery<{ authenticated: boolean }>({
     queryKey: ['/api/auth/status'],
     refetchInterval: 10000,
-    enabled: replitAuthenticated,
+    enabled: isAuthenticated,
   });
 
   const { data, isLoading, error } = useQuery<NowPlayingResponse>({
     queryKey: ['/api/now-playing'],
     refetchInterval: 5000,
-    enabled: replitAuthenticated && spotifyStatus?.authenticated === true,
+    enabled: isAuthenticated && spotifyStatus?.authenticated === true,
   });
 
   const logoutMutation = useMutation({
@@ -290,10 +274,7 @@ export default function Home() {
     },
   });
 
-  const spotifyAuthenticated = spotifyStatus?.authenticated;
-  const isAuthError = error && (error as any)?.message?.includes('401');
-
-  if (replitLoading) {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
         <LoadingState />
@@ -301,13 +282,16 @@ export default function Home() {
     );
   }
 
-  if (!replitAuthenticated) {
+  if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
-        <ReplitLoginCard />
+        <LoginCard />
       </div>
     );
   }
+
+  const spotifyAuthenticated = spotifyStatus?.authenticated;
+  const isAuthError = error && (error as any)?.message?.includes('401');
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
