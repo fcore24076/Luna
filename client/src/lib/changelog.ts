@@ -10,14 +10,14 @@ export const changelog: ChangelogEntry[] = [
   {
     version: "1.3.0",
     date: "2025-12-11",
-    title: "Einheitliches Luna-Design",
-    description: "Alle Seiten erstrahlen jetzt im eleganten Luna-Style mit lila Gradient-Hintergrund.",
+    title: "Design Update",
+    description: "Komplettes visuelles Update für ein einheitliches, modernes Erscheinungsbild.",
     changes: [
-      "Setup-Flow: Komplett neues Design im Luna-Chat-Style",
-      "Einstellungen: Neue Glasmorphismus-Optik mit dunklem Theme",
-      "Was gibt's Neues: Modernes Changelog-Design im Luna-Style",
-      "Hamburger-Menü: Verbessertes Design mit Luna-Avatar",
-      "Konsistentes Erscheinungsbild auf allen Seiten",
+      "Neues Luna-Design mit lila/pink Gradient-Hintergrund auf allen Seiten",
+      "Glasmorphismus-Effekte für moderne Optik",
+      "Dark Theme als Standard - kein Aufblitzen mehr beim Laden",
+      "Hamburger-Menü jetzt auf allen Seiten verfügbar",
+      "Konsistentes Erscheinungsbild durchgehend",
     ],
   },
   {

@@ -4,6 +4,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 import spotifyLogo from "@assets/spotifylogo_1765470218386.png";
 import type { NowPlayingResponse } from "@shared/types";
+import { HamburgerMenu } from "@/components/hamburger-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -336,11 +337,7 @@ export function Chatbot() {
           z-index: 100;
         }
         
-        .luna-header-spacer {
-          width: 44px;
-          height: 44px;
-        }
-        
+                
         .luna-header-btn {
           background: var(--glass-bg);
           color: var(--text-light);
@@ -843,7 +840,7 @@ export function Chatbot() {
       
       <div className="luna-app" data-testid="chatbot-container">
         <header className="luna-header">
-          <div className="luna-header-spacer"></div>
+          <HamburgerMenu />
           
           <div className="luna-logo">
             <div className="luna-logo-icon">
