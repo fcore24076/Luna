@@ -24,10 +24,10 @@ export function Chatbot() {
   ]);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
-  const hasSpeechSupport = useRef(false);
 
   const sendMessage = useCallback((messageText: string) => {
     if (!messageText.trim()) return;
@@ -82,7 +82,7 @@ export function Chatbot() {
       recognitionRef.current.lang = "de-DE";
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = false;
-      hasSpeechSupport.current = true;
+      setHasSpeechSupport(true);
 
       recognitionRef.current.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
@@ -319,7 +319,7 @@ export function Chatbot() {
           onSubmit={handleSubmit}
           className="max-w-4xl mx-auto flex items-center gap-2 md:gap-3"
         >
-          {hasSpeechSupport.current && (
+          {hasSpeechSupport && (
             <button
               type="button"
               onClick={startListening}
