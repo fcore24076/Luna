@@ -25,8 +25,9 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Spotify tokens per user
 export const spotifyTokens = pgTable("spotify_tokens", {
-  id: varchar("id").primaryKey().default("default"),
+  userId: varchar("user_id").primaryKey().references(() => users.id),
   accessToken: text("access_token").notNull(),
   refreshToken: text("refresh_token").notNull(),
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
@@ -35,3 +36,4 @@ export const spotifyTokens = pgTable("spotify_tokens", {
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type SpotifyToken = typeof spotifyTokens.$inferSelect;
+export type InsertSpotifyToken = typeof spotifyTokens.$inferInsert;

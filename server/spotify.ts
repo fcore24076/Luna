@@ -1,4 +1,4 @@
-// Custom Spotify OAuth Integration with Database Token Storage
+// Per-User Spotify OAuth Integration with Database Token Storage
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import { db } from "./db";
 import { spotifyTokens } from "@shared/schema";
@@ -6,13 +6,6 @@ import { eq } from "drizzle-orm";
 
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
-const TOKEN_ID = "default";
-
-// Erlaubte Redirect URIs für verschiedene Deployments
-const ALLOWED_REDIRECT_URIS = [
-  'https://spotify-announcer--pankhurl.replit.app/api/callback',
-  'https://fcore2407.com/api/callback'
-];
 
 interface TokenData {
   accessToken: string;
@@ -20,35 +13,38 @@ interface TokenData {
   expiresAt: number;
 }
 
-let cachedToken: TokenData | null = null;
+// Per-user token cache
+const tokenCache = new Map<string, TokenData>();
 
-async function loadTokenFromDb(): Promise<TokenData | null> {
-  if (cachedToken) return cachedToken;
+async function loadTokenFromDb(userId: string): Promise<TokenData | null> {
+  const cached = tokenCache.get(userId);
+  if (cached) return cached;
   
-  const result = await db.select().from(spotifyTokens).where(eq(spotifyTokens.id, TOKEN_ID));
+  const result = await db.select().from(spotifyTokens).where(eq(spotifyTokens.userId, userId));
   if (result.length > 0) {
-    cachedToken = {
+    const token = {
       accessToken: result[0].accessToken,
       refreshToken: result[0].refreshToken,
       expiresAt: result[0].expiresAt,
     };
-    return cachedToken;
+    tokenCache.set(userId, token);
+    return token;
   }
   return null;
 }
 
-async function saveTokenToDb(token: TokenData): Promise<void> {
-  cachedToken = token;
+async function saveTokenToDb(userId: string, token: TokenData): Promise<void> {
+  tokenCache.set(userId, token);
   await db
     .insert(spotifyTokens)
     .values({
-      id: TOKEN_ID,
+      userId,
       accessToken: token.accessToken,
       refreshToken: token.refreshToken,
       expiresAt: token.expiresAt,
     })
     .onConflictDoUpdate({
-      target: spotifyTokens.id,
+      target: spotifyTokens.userId,
       set: {
         accessToken: token.accessToken,
         refreshToken: token.refreshToken,
@@ -57,9 +53,9 @@ async function saveTokenToDb(token: TokenData): Promise<void> {
     });
 }
 
-async function deleteTokenFromDb(): Promise<void> {
-  cachedToken = null;
-  await db.delete(spotifyTokens).where(eq(spotifyTokens.id, TOKEN_ID));
+async function deleteTokenFromDb(userId: string): Promise<void> {
+  tokenCache.delete(userId);
+  await db.delete(spotifyTokens).where(eq(spotifyTokens.userId, userId));
 }
 
 export function getRedirectUri(host: string): string {
@@ -67,7 +63,7 @@ export function getRedirectUri(host: string): string {
   return `${protocol}://${host}/api/callback`;
 }
 
-export function getAuthUrl(host: string): string {
+export function getAuthUrl(host: string, state: string): string {
   const redirectUri = getRedirectUri(host);
   const scopes = [
     'user-read-currently-playing',
@@ -81,13 +77,14 @@ export function getAuthUrl(host: string): string {
     response_type: 'code',
     redirect_uri: redirectUri,
     scope: scopes,
-    show_dialog: 'true'
+    show_dialog: 'true',
+    state: state
   });
   
   return `https://accounts.spotify.com/authorize?${params.toString()}`;
 }
 
-export async function exchangeCodeForToken(code: string, host: string): Promise<void> {
+export async function exchangeCodeForToken(code: string, host: string, userId: string): Promise<void> {
   const redirectUri = getRedirectUri(host);
   
   const response = await fetch('https://accounts.spotify.com/api/token', {
@@ -110,15 +107,15 @@ export async function exchangeCodeForToken(code: string, host: string): Promise<
   
   const data = await response.json();
   
-  await saveTokenToDb({
+  await saveTokenToDb(userId, {
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
     expiresAt: Date.now() + (data.expires_in * 1000)
   });
 }
 
-async function refreshAccessToken(): Promise<void> {
-  const tokenData = await loadTokenFromDb();
+async function refreshAccessToken(userId: string): Promise<void> {
+  const tokenData = await loadTokenFromDb(userId);
   if (!tokenData?.refreshToken) {
     throw new Error('No refresh token available');
   }
@@ -136,37 +133,37 @@ async function refreshAccessToken(): Promise<void> {
   });
   
   if (!response.ok) {
-    await deleteTokenFromDb();
+    await deleteTokenFromDb(userId);
     throw new Error('Token refresh failed - please login again');
   }
   
   const data = await response.json();
   
-  await saveTokenToDb({
+  await saveTokenToDb(userId, {
     accessToken: data.access_token,
     refreshToken: data.refresh_token || tokenData.refreshToken,
     expiresAt: Date.now() + (data.expires_in * 1000)
   });
 }
 
-export async function isAuthenticated(): Promise<boolean> {
-  const token = await loadTokenFromDb();
+export async function isAuthenticated(userId: string): Promise<boolean> {
+  const token = await loadTokenFromDb(userId);
   return token !== null;
 }
 
-export async function logout(): Promise<void> {
-  await deleteTokenFromDb();
+export async function logout(userId: string): Promise<void> {
+  await deleteTokenFromDb(userId);
 }
 
-export async function getSpotifyClient(): Promise<SpotifyApi> {
-  let tokenData = await loadTokenFromDb();
+export async function getSpotifyClient(userId: string): Promise<SpotifyApi> {
+  let tokenData = await loadTokenFromDb(userId);
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
   }
   
   if (Date.now() > tokenData.expiresAt - 300000) {
-    await refreshAccessToken();
-    tokenData = await loadTokenFromDb();
+    await refreshAccessToken(userId);
+    tokenData = await loadTokenFromDb(userId);
   }
   
   const spotify = SpotifyApi.withAccessToken(SPOTIFY_CLIENT_ID, {
@@ -179,15 +176,15 @@ export async function getSpotifyClient(): Promise<SpotifyApi> {
   return spotify;
 }
 
-export async function spotifyApiRequest(endpoint: string, method: string = 'PUT', body?: object): Promise<void> {
-  let tokenData = await loadTokenFromDb();
+export async function spotifyApiRequest(userId: string, endpoint: string, method: string = 'PUT', body?: object): Promise<void> {
+  let tokenData = await loadTokenFromDb(userId);
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
   }
   
   if (Date.now() > tokenData.expiresAt - 300000) {
-    await refreshAccessToken();
-    tokenData = await loadTokenFromDb();
+    await refreshAccessToken(userId);
+    tokenData = await loadTokenFromDb(userId);
   }
   
   const response = await fetch(`https://api.spotify.com/v1/me/player${endpoint}`, {
@@ -205,15 +202,15 @@ export async function spotifyApiRequest(endpoint: string, method: string = 'PUT'
   }
 }
 
-export async function searchAndPlayTrack(query: string): Promise<{ trackName: string; artistName: string }> {
-  let tokenData = await loadTokenFromDb();
+export async function searchAndPlayTrack(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
+  let tokenData = await loadTokenFromDb(userId);
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
   }
   
   if (Date.now() > tokenData.expiresAt - 300000) {
-    await refreshAccessToken();
-    tokenData = await loadTokenFromDb();
+    await refreshAccessToken(userId);
+    tokenData = await loadTokenFromDb(userId);
   }
   
   const searchParams = new URLSearchParams({

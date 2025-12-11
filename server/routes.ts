@@ -1,16 +1,28 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import { randomBytes } from "crypto";
 import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack } from "./spotify";
 import { setupAuth, isReplitAuthenticated, isAllowedEmail } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
+
+declare module 'express-session' {
+  interface SessionData {
+    spotifyOAuthState?: string;
+  }
+}
+
+function getUserId(req: Request): string | null {
+  const user = (req as any).user;
+  return user?.claims?.sub || null;
+}
 
 function requireAllowedUser(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
     return res.status(401).json({ message: "Unauthorized" });
   }
   
-  const user = req.user as any;
+  const user = (req as any).user;
   const email = user?.claims?.email;
   
   if (!isAllowedEmail(email)) {
@@ -190,21 +202,35 @@ export async function registerRoutes(
     }
   });
   
-  // Spotify Auth status endpoint
-  app.get("/api/auth/status", async (req, res) => {
-    res.json({ authenticated: await isSpotifyAuthenticated() });
+  // Spotify Auth status endpoint (per-user)
+  app.get("/api/auth/status", requireAllowedUser, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.json({ authenticated: false });
+    }
+    res.json({ authenticated: await isSpotifyAuthenticated(userId) });
   });
   
-  // Login redirect to Spotify
-  app.get("/api/login", (req, res) => {
+  // Login redirect to Spotify (requires Replit auth first)
+  app.get("/api/login", requireAllowedUser, (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    // Generate state for CSRF protection
+    const state = randomBytes(16).toString('hex');
+    req.session.spotifyOAuthState = state;
+    
     const host = req.get('host') || 'localhost:5000';
-    const authUrl = getAuthUrl(host);
+    const authUrl = getAuthUrl(host, state);
     res.redirect(authUrl);
   });
   
   // OAuth callback from Spotify
   app.get("/api/callback", async (req, res) => {
     const code = req.query.code as string;
+    const state = req.query.state as string;
     const error = req.query.error as string;
     
     if (error) {
@@ -215,9 +241,24 @@ export async function registerRoutes(
       return res.redirect('/?error=no_code');
     }
     
+    // Verify state
+    const expectedState = req.session.spotifyOAuthState;
+    if (!state || state !== expectedState) {
+      return res.redirect('/?error=invalid_state');
+    }
+    
+    // Clear state
+    delete req.session.spotifyOAuthState;
+    
+    // Get user ID from session
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.redirect('/?error=not_authenticated');
+    }
+    
     try {
       const host = req.get('host') || 'localhost:5000';
-      await exchangeCodeForToken(code, host);
+      await exchangeCodeForToken(code, host, userId);
       res.redirect('/');
     } catch (err: any) {
       console.error('OAuth callback error:', err.message);
@@ -225,15 +266,23 @@ export async function registerRoutes(
     }
   });
   
-  // Logout endpoint
-  app.post("/api/logout", async (req, res) => {
-    await logout();
+  // Logout endpoint (clears user's Spotify tokens)
+  app.post("/api/logout", requireAllowedUser, async (req, res) => {
+    const userId = getUserId(req);
+    if (userId) {
+      await logout(userId);
+    }
     res.json({ success: true });
   });
 
-  // Spotify Now Playing API endpoint
+  // Spotify Now Playing API endpoint (per-user)
   app.get("/api/now-playing", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    if (!(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({
         error: "not_authenticated",
         message: "Please login with Spotify first",
@@ -241,7 +290,7 @@ export async function registerRoutes(
     }
     
     try {
-      const spotify = await getSpotifyClient();
+      const spotify = await getSpotifyClient(userId);
       const playbackState = await spotify.player.getCurrentlyPlayingTrack();
 
       if (!playbackState || !playbackState.item || playbackState.currently_playing_type !== 'track') {
@@ -283,7 +332,6 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Spotify API error:", error.message);
       
-      // If token error, suggest re-login
       if (error.message.includes('token') || error.message.includes('authenticated')) {
         return res.status(401).json({
           error: "auth_error",
@@ -298,13 +346,14 @@ export async function registerRoutes(
     }
   });
 
-  // Playback control: Play
+  // Playback control: Play (per-user)
   app.post("/api/player/play", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      await spotifyApiRequest("/play", "PUT");
+      await spotifyApiRequest(userId, "/play", "PUT");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Play error:", error.message);
@@ -312,13 +361,14 @@ export async function registerRoutes(
     }
   });
 
-  // Playback control: Pause
+  // Playback control: Pause (per-user)
   app.post("/api/player/pause", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      await spotifyApiRequest("/pause", "PUT");
+      await spotifyApiRequest(userId, "/pause", "PUT");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Pause error:", error.message);
@@ -326,13 +376,14 @@ export async function registerRoutes(
     }
   });
 
-  // Playback control: Next track
+  // Playback control: Next track (per-user)
   app.post("/api/player/next", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      await spotifyApiRequest("/next", "POST");
+      await spotifyApiRequest(userId, "/next", "POST");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Next error:", error.message);
@@ -340,13 +391,14 @@ export async function registerRoutes(
     }
   });
 
-  // Playback control: Previous track
+  // Playback control: Previous track (per-user)
   app.post("/api/player/previous", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      await spotifyApiRequest("/previous", "POST");
+      await spotifyApiRequest(userId, "/previous", "POST");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Previous error:", error.message);
@@ -354,9 +406,10 @@ export async function registerRoutes(
     }
   });
 
-  // Chatbot endpoint with function calling
+  // Chatbot endpoint with function calling (per-user)
   app.post("/api/chat", requireAllowedUser, async (req, res) => {
-    if (!(await isSpotifyAuthenticated())) {
+    const userId = getUserId(req);
+    if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     
@@ -380,19 +433,19 @@ export async function registerRoutes(
         try {
           switch (toolCall.action) {
             case "play":
-              await spotifyApiRequest("/play", "PUT");
+              await spotifyApiRequest(userId, "/play", "PUT");
               executedActions.push("play");
               break;
             case "pause":
-              await spotifyApiRequest("/pause", "PUT");
+              await spotifyApiRequest(userId, "/pause", "PUT");
               executedActions.push("pause");
               break;
             case "next":
-              await spotifyApiRequest("/next", "POST");
+              await spotifyApiRequest(userId, "/next", "POST");
               executedActions.push("next");
               break;
             case "previous":
-              await spotifyApiRequest("/previous", "POST");
+              await spotifyApiRequest(userId, "/previous", "POST");
               executedActions.push("previous");
               break;
             case "play_song":
@@ -400,7 +453,7 @@ export async function registerRoutes(
                 const query = toolCall.args.artist_name 
                   ? `${toolCall.args.song_name} ${toolCall.args.artist_name}`
                   : toolCall.args.song_name;
-                const result = await searchAndPlayTrack(query);
+                const result = await searchAndPlayTrack(userId, query);
                 executedActions.push("play_song");
                 finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
               }
