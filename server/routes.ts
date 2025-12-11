@@ -2,9 +2,10 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { randomBytes } from "crypto";
 import { storage } from "./storage";
-import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchTracks } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
+import { Groq } from 'groq-sdk';
 
 declare module 'express-session' {
   interface SessionData {
@@ -17,8 +18,7 @@ function getUserId(req: Request): string | null {
   return user?.claims?.sub || null;
 }
 
-
-const GROQ_API_KEY = process.env.GROQ_API_KEY;
+const groq = new Groq();
 
 const spotifyTools = [
   {
@@ -73,6 +73,23 @@ const spotifyTools = [
         required: ["song_name"]
       }
     }
+  },
+  {
+    type: "function",
+    function: {
+      name: "spotify_search_song",
+      description: "Sucht nach einem Song auf Spotify und gibt Suchergebnisse zurück OHNE ihn abzuspielen. Nutze diese Funktion wenn der Nutzer nach einem Song suchen möchte ohne ihn direkt abzuspielen, z.B. 'suche nach einem Song', 'finde Lieder von Artist', 'welche Songs gibt es von...'.",
+      parameters: {
+        type: "object",
+        properties: {
+          song_name: {
+            type: "string",
+            description: "Der Name des Songs oder Suchbegriff"
+          }
+        },
+        required: ["song_name"]
+      }
+    }
   }
 ];
 
@@ -107,10 +124,12 @@ async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMe
   const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Du sprichst Deutsch.
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
+Für Songsuche ohne Abspielen nutze spotify_search_song.
+Du hast Internetzugang und kannst im Web suchen, um aktuelle Informationen zu finden.
 Antworte immer kurz und freundlich auf Deutsch.`;
 
   const historyMessages = chatHistory.map(msg => ({
-    role: msg.role as string,
+    role: msg.role as "user" | "assistant",
     content: msg.content,
   }));
 
@@ -118,60 +137,75 @@ Antworte immer kurz und freundlich auf Deutsch.`;
     ? "Das war die Vergangenheit. Du hast sie schon abgearbeitet. Bitte führe diese Aufgaben nicht erneut aus, es sei denn der Nutzer bittet dich in der folgenden Frage ausdrücklich darum. Jetzt kommt die aktuelle Frage:"
     : "";
 
-  const messages = [
+  const messages: Array<{role: "system" | "user" | "assistant", content: string}> = [
     { role: "system", content: systemPrompt },
     ...historyMessages,
-    ...(separatorMessage ? [{ role: "system", content: separatorMessage }] : []),
+    ...(separatorMessage ? [{ role: "system" as const, content: separatorMessage }] : []),
     { role: "user", content: userMessage },
   ];
 
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: "openai/gpt-oss-120b",
-      messages,
-      tools: spotifyTools,
-      tool_choice: "auto",
-      "reasoning_effort": "medium",
-      max_tokens: 200,
-      temperature: 0.3,
-    }),
+  const allTools = [
+    ...spotifyTools,
+    { type: "browser_search" as const }
+  ];
+
+  const chatCompletion = await groq.chat.completions.create({
+    messages,
+    model: "openai/gpt-oss-120b",
+    temperature: 1,
+    max_completion_tokens: 8192,
+    top_p: 1,
+    stream: true,
+    reasoning_effort: "low",
+    tools: allTools as any,
+    tool_choice: "auto",
   });
-  
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Groq API error: ${response.statusText} - ${errorText}`);
-  }
-  
-  const data: GroqResponse = await response.json();
-  const message = data.choices[0]?.message;
-  
+
+  let textResponse = "";
   const toolCalls: ToolCallResult[] = [];
-  if (message?.tool_calls && message.tool_calls.length > 0) {
-    for (const toolCall of message.tool_calls) {
-      const fnName = toolCall.function.name;
-      if (fnName.startsWith("spotify_")) {
-        const action = fnName.replace("spotify_", "");
-        let args: { song_name?: string; artist_name?: string } | undefined;
-        
-        if (action === "play_song") {
-          try {
-            args = JSON.parse(toolCall.function.arguments);
-          } catch {
-            args = undefined;
-          }
+  const toolCallsMap: Map<number, { name: string; arguments: string }> = new Map();
+
+  for await (const chunk of chatCompletion) {
+    const delta = chunk.choices[0]?.delta;
+    
+    if (delta?.content) {
+      textResponse += delta.content;
+    }
+    
+    if (delta?.tool_calls) {
+      for (const toolCall of delta.tool_calls) {
+        const index = toolCall.index;
+        if (!toolCallsMap.has(index)) {
+          toolCallsMap.set(index, { name: "", arguments: "" });
         }
-        
-        toolCalls.push({ action, args });
+        const existing = toolCallsMap.get(index)!;
+        if (toolCall.function?.name) {
+          existing.name = toolCall.function.name;
+        }
+        if (toolCall.function?.arguments) {
+          existing.arguments += toolCall.function.arguments;
+        }
       }
     }
   }
-  
-  let textResponse = message?.content || "";
+
+  for (const [_, toolCall] of toolCallsMap) {
+    const fnName = toolCall.name;
+    if (fnName.startsWith("spotify_")) {
+      const action = fnName.replace("spotify_", "");
+      let args: { song_name?: string; artist_name?: string } | undefined;
+      
+      if (action === "play_song" || action === "search_song") {
+        try {
+          args = JSON.parse(toolCall.arguments);
+        } catch {
+          args = undefined;
+        }
+      }
+      
+      toolCalls.push({ action, args });
+    }
+  }
   
   if (toolCalls.length > 0 && !textResponse) {
     const actionTexts: Record<string, string> = {
@@ -180,6 +214,7 @@ Antworte immer kurz und freundlich auf Deutsch.`;
       next: "Ich springe zum nächsten Song!",
       previous: "Zurück zum vorherigen Song!",
       play_song: "Ich suche den Song...",
+      search_song: "Ich suche nach dem Song...",
     };
     textResponse = toolCalls.map(t => actionTexts[t.action] || "Erledigt!").join(" ");
   }
@@ -517,6 +552,18 @@ export async function registerRoutes(
                 const result = await searchAndPlayTrack(userId, query);
                 executedActions.push("play_song");
                 finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
+              }
+              break;
+            case "search_song":
+              if (toolCall.args?.song_name) {
+                const results = await searchTracks(userId, toolCall.args.song_name, 5);
+                executedActions.push("search_song");
+                if (results.length > 0) {
+                  const trackList = results.map((t, i) => `${i + 1}. "${t.name}" von ${t.artist} (Album: ${t.album})`).join('\n');
+                  finalResponse = `Hier sind die Suchergebnisse:\n${trackList}`;
+                } else {
+                  finalResponse = `Ich konnte leider keine Songs zu "${toolCall.args.song_name}" finden.`;
+                }
               }
               break;
           }

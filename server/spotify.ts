@@ -257,3 +257,40 @@ export async function searchAndPlayTrack(userId: string, query: string): Promise
     artistName: track.artists.map((a: { name: string }) => a.name).join(', ')
   };
 }
+
+export async function searchTracks(userId: string, query: string, limit: number = 5): Promise<Array<{ name: string; artist: string; album: string }>> {
+  let tokenData = await loadTokenFromDb(userId);
+  if (!tokenData) {
+    throw new Error('Not authenticated - please login with Spotify');
+  }
+  
+  if (Date.now() > tokenData.expiresAt - 300000) {
+    await refreshAccessToken(userId);
+    tokenData = await loadTokenFromDb(userId);
+  }
+  
+  const searchParams = new URLSearchParams({
+    q: query,
+    type: 'track',
+    limit: String(limit)
+  });
+  
+  const searchResponse = await fetch(`https://api.spotify.com/v1/search?${searchParams}`, {
+    headers: {
+      'Authorization': `Bearer ${tokenData!.accessToken}`
+    }
+  });
+  
+  if (!searchResponse.ok) {
+    throw new Error('Suche fehlgeschlagen');
+  }
+  
+  const searchData = await searchResponse.json();
+  const tracks = searchData.tracks?.items || [];
+  
+  return tracks.map((track: any) => ({
+    name: track.name,
+    artist: track.artists.map((a: { name: string }) => a.name).join(', '),
+    album: track.album?.name || ''
+  }));
+}
