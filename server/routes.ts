@@ -1,9 +1,24 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack } from "./spotify";
-import { setupAuth, isReplitAuthenticated } from "./replitAuth";
+import { setupAuth, isReplitAuthenticated, isAllowedEmail } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
+
+function requireAllowedUser(req: Request, res: Response, next: NextFunction) {
+  if (!req.isAuthenticated || !req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  const user = req.user as any;
+  const email = user?.claims?.email;
+  
+  if (!isAllowedEmail(email)) {
+    return res.status(403).json({ message: "Access denied" });
+  }
+  
+  next();
+}
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
@@ -217,7 +232,7 @@ export async function registerRoutes(
   });
 
   // Spotify Now Playing API endpoint
-  app.get("/api/now-playing", async (req, res) => {
+  app.get("/api/now-playing", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({
         error: "not_authenticated",
@@ -284,7 +299,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Play
-  app.post("/api/player/play", async (req, res) => {
+  app.post("/api/player/play", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
@@ -298,7 +313,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Pause
-  app.post("/api/player/pause", async (req, res) => {
+  app.post("/api/player/pause", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
@@ -312,7 +327,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Next track
-  app.post("/api/player/next", async (req, res) => {
+  app.post("/api/player/next", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
@@ -326,7 +341,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Previous track
-  app.post("/api/player/previous", async (req, res) => {
+  app.post("/api/player/previous", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
@@ -340,7 +355,7 @@ export async function registerRoutes(
   });
 
   // Chatbot endpoint with function calling
-  app.post("/api/chat", async (req, res) => {
+  app.post("/api/chat", requireAllowedUser, async (req, res) => {
     if (!(await isSpotifyAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }

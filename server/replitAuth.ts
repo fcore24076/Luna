@@ -80,9 +80,17 @@ export async function setupAuth(app: Express) {
     tokens: client.TokenEndpointResponse & client.TokenEndpointResponseHelpers,
     verified: passport.AuthenticateCallback
   ) => {
+    const claims = tokens.claims();
+    const email = claims?.email;
+    
+    if (!isAllowedEmail(email)) {
+      verified(null, false);
+      return;
+    }
+    
+    await upsertUser(claims);
     const user = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
     verified(null, user);
   };
 
@@ -126,19 +134,27 @@ export async function setupAuth(app: Express) {
     const strategyName = ensureStrategy(req);
     passport.authenticate(strategyName, (err: any, user: any, info: any) => {
       if (err) {
+        console.error("Replit auth error:", err);
         return res.redirect("/api/replit-login");
       }
       if (!user) {
-        return res.redirect("/api/replit-login");
-      }
-      
-      const email = user.claims?.email;
-      if (!isAllowedEmail(email)) {
-        return res.redirect("/coming-soon");
+        if (req.session) {
+          req.session.destroy((destroyErr) => {
+            if (destroyErr) {
+              console.error("Session destroy error:", destroyErr);
+            }
+            res.clearCookie("connect.sid");
+            res.redirect("/coming-soon");
+          });
+        } else {
+          res.redirect("/coming-soon");
+        }
+        return;
       }
       
       req.logIn(user, (loginErr) => {
         if (loginErr) {
+          console.error("Login error:", loginErr);
           return res.redirect("/api/replit-login");
         }
         return res.redirect("/");

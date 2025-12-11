@@ -3,8 +3,8 @@ import { Sparkles } from "lucide-react";
 
 export default function ComingSoon() {
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6" data-testid="page-coming-soon">
+      <Card className="w-full max-w-md" data-testid="card-coming-soon">
         <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
           <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
             <Sparkles className="w-12 h-12 text-primary" />
