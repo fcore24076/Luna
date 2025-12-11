@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { MessageCircle, Send, X, Bot, User } from "lucide-react";
+import { MessageCircle, Send, X, Bot, User, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -28,12 +28,59 @@ export function Chatbot() {
     { id: 0, role: "assistant", content: "Hallo! Ich bin dein Musik-Assistent. Sag mir, was du hören möchtest - z.B. 'Play', 'Pause', 'Nächster Song' oder 'Vorheriger Song'." }
   ]);
   const [input, setInput] = useState("");
+  const [isListening, setIsListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.lang = "de-DE";
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+
+      recognitionRef.current.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(transcript);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, []);
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) return;
+
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      recognitionRef.current.start();
+      setIsListening(true);
+    }
+  };
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
-      const res = await apiRequest("POST", "/api/chat", { message });
+      const chatHistory = messages
+        .filter(m => m.id !== 0)
+        .map(m => ({ role: m.role, content: m.content }));
+      const res = await apiRequest("POST", "/api/chat", { message, chatHistory });
       return res.json() as Promise<ChatResponse>;
     },
     onSuccess: (data) => {
@@ -171,12 +218,25 @@ export function Chatbot() {
         onSubmit={handleSubmit}
         className="p-3 border-t flex gap-2"
       >
+        {recognitionRef.current && (
+          <Button
+            type="button"
+            size="icon"
+            variant={isListening ? "default" : "ghost"}
+            onClick={toggleListening}
+            disabled={chatMutation.isPending}
+            data-testid="button-voice-input"
+            className={isListening ? "animate-pulse" : ""}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </Button>
+        )}
         <Input
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Nachricht eingeben..."
-          disabled={chatMutation.isPending}
+          placeholder={isListening ? "Sprich jetzt..." : "Nachricht eingeben..."}
+          disabled={chatMutation.isPending || isListening}
           data-testid="input-chat-message"
         />
         <Button

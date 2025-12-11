@@ -112,11 +112,32 @@ interface ToolCallResult {
   args?: { song_name?: string; artist_name?: string };
 }
 
-async function callGroqWithTools(userMessage: string): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
+interface ChatHistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = []): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
   const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Du sprichst Deutsch.
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Antworte immer kurz und freundlich auf Deutsch.`;
+
+  const historyMessages = chatHistory.map(msg => ({
+    role: msg.role as string,
+    content: msg.content,
+  }));
+
+  const separatorMessage = historyMessages.length > 0 
+    ? "Das war die Vergangenheit. Du hast sie schon abgearbeitet. Bitte führe diese Aufgaben nicht erneut aus, es sei denn der Nutzer bittet dich in der folgenden Frage ausdrücklich darum. Jetzt kommt die aktuelle Frage:"
+    : "";
+
+  const messages = [
+    { role: "system", content: systemPrompt },
+    ...historyMessages,
+    ...(separatorMessage ? [{ role: "system", content: separatorMessage }] : []),
+    { role: "user", content: userMessage },
+  ];
 
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
@@ -126,10 +147,7 @@ Antworte immer kurz und freundlich auf Deutsch.`;
     },
     body: JSON.stringify({
       model: "llama-3.3-70b-versatile",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
+      messages,
       tools: spotifyTools,
       tool_choice: "auto",
       max_tokens: 200,
@@ -424,7 +442,7 @@ export async function registerRoutes(
       return res.status(401).json({ error: "not_authenticated" });
     }
     
-    const { message } = req.body;
+    const { message, chatHistory } = req.body;
     
     if (!message || typeof message !== "string") {
       return res.status(400).json({ error: "Message required" });
@@ -434,8 +452,16 @@ export async function registerRoutes(
       return res.status(500).json({ error: "Groq API not configured" });
     }
     
+    const validHistory: ChatHistoryMessage[] = Array.isArray(chatHistory) 
+      ? chatHistory.filter((msg: any) => 
+          msg && 
+          typeof msg.content === "string" && 
+          (msg.role === "user" || msg.role === "assistant")
+        ).slice(-10)
+      : [];
+    
     try {
-      const { toolCalls, response } = await callGroqWithTools(message);
+      const { toolCalls, response } = await callGroqWithTools(message, validHistory);
       const executedActions: string[] = [];
       let actionError: string | null = null;
       let finalResponse = response;
