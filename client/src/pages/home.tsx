@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { Music, Pause, Volume2 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Music, Pause, Volume2, LogIn, LogOut } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { NowPlayingResponse } from "@shared/types";
 
 function formatTime(ms: number): string {
@@ -24,6 +26,34 @@ function LoadingState() {
       </div>
       <Skeleton className="h-1 w-full max-w-xs" />
     </div>
+  );
+}
+
+function LoginCard() {
+  return (
+    <Card className="w-full max-w-md">
+      <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
+        <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
+          <SiSpotify className="w-12 h-12 text-primary" />
+        </div>
+        <div className="text-center space-y-2">
+          <h2 className="text-xl font-semibold" data-testid="text-login-title">
+            Mit Spotify verbinden
+          </h2>
+          <p className="text-muted-foreground text-sm" data-testid="text-login-subtitle">
+            Melden Sie sich an, um Ihren aktuellen Song anzuzeigen
+          </p>
+        </div>
+        <Button 
+          size="lg" 
+          onClick={() => window.location.href = '/api/login'}
+          data-testid="button-login"
+        >
+          <LogIn className="w-4 h-4 mr-2" />
+          Mit Spotify anmelden
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -142,10 +172,27 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
 }
 
 export default function Home() {
+  const { data: authStatus } = useQuery<{ authenticated: boolean }>({
+    queryKey: ['/api/auth/status'],
+    refetchInterval: 10000,
+  });
+
   const { data, isLoading, error } = useQuery<NowPlayingResponse>({
     queryKey: ['/api/now-playing'],
     refetchInterval: 5000,
+    enabled: authStatus?.authenticated === true,
   });
+
+  const logoutMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/logout'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/status'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    },
+  });
+
+  const isAuthenticated = authStatus?.authenticated;
+  const isAuthError = error && (error as any)?.message?.includes('401');
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
@@ -154,9 +201,23 @@ export default function Home() {
         <span className="font-semibold text-lg">Now Playing</span>
       </div>
 
-      {isLoading && <LoadingState />}
+      {isAuthenticated && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute top-6 right-6"
+          onClick={() => logoutMutation.mutate()}
+          data-testid="button-logout"
+        >
+          <LogOut className="w-5 h-5" />
+        </Button>
+      )}
+
+      {!isAuthenticated && !isLoading && <LoginCard />}
       
-      {error && (
+      {isAuthenticated && isLoading && <LoadingState />}
+      
+      {isAuthenticated && error && !isAuthError && (
         <Card className="w-full max-w-md">
           <CardContent className="flex flex-col items-center justify-center p-12 gap-4">
             <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -174,7 +235,7 @@ export default function Home() {
         </Card>
       )}
 
-      {data && !isLoading && <NowPlayingCard data={data} />}
+      {isAuthenticated && data && !isLoading && <NowPlayingCard data={data} />}
 
       <p className="absolute bottom-6 text-xs text-muted-foreground/50">
         Aktualisiert alle 5 Sekunden

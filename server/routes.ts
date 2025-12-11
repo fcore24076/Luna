@@ -1,17 +1,66 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { getUncachableSpotifyClient } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout } from "./spotify";
 import type { NowPlayingResponse } from "@shared/types";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Auth status endpoint
+  app.get("/api/auth/status", (req, res) => {
+    res.json({ authenticated: isAuthenticated() });
+  });
+  
+  // Login redirect to Spotify
+  app.get("/api/login", (req, res) => {
+    const host = req.get('host') || 'localhost:5000';
+    const authUrl = getAuthUrl(host);
+    res.redirect(authUrl);
+  });
+  
+  // OAuth callback from Spotify
+  app.get("/api/callback", async (req, res) => {
+    const code = req.query.code as string;
+    const error = req.query.error as string;
+    
+    if (error) {
+      return res.redirect('/?error=' + encodeURIComponent(error));
+    }
+    
+    if (!code) {
+      return res.redirect('/?error=no_code');
+    }
+    
+    try {
+      const host = req.get('host') || 'localhost:5000';
+      await exchangeCodeForToken(code, host);
+      res.redirect('/');
+    } catch (err: any) {
+      console.error('OAuth callback error:', err.message);
+      res.redirect('/?error=' + encodeURIComponent(err.message));
+    }
+  });
+  
+  // Logout endpoint
+  app.post("/api/logout", (req, res) => {
+    logout();
+    res.json({ success: true });
+  });
+
   // Spotify Now Playing API endpoint
   app.get("/api/now-playing", async (req, res) => {
+    if (!isAuthenticated()) {
+      return res.status(401).json({
+        error: "not_authenticated",
+        message: "Please login with Spotify first",
+      });
+    }
+    
     try {
-      const spotify = await getUncachableSpotifyClient();
+      const spotify = await getSpotifyClient();
       const playbackState = await spotify.player.getCurrentlyPlayingTrack();
 
       if (!playbackState || !playbackState.item || playbackState.currently_playing_type !== 'track') {
@@ -52,6 +101,15 @@ export async function registerRoutes(
       res.json(response);
     } catch (error: any) {
       console.error("Spotify API error:", error.message);
+      
+      // If token error, suggest re-login
+      if (error.message.includes('token') || error.message.includes('authenticated')) {
+        return res.status(401).json({
+          error: "auth_error",
+          message: "Session expired - please login again",
+        });
+      }
+      
       res.status(500).json({
         error: "spotify_error",
         message: error.message || "Failed to fetch currently playing track",
