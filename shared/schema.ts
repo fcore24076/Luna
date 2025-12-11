@@ -33,7 +33,18 @@ export const spotifyTokens = pgTable("spotify_tokens", {
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
 });
 
+// Chat messages per user
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  role: varchar("role", { length: 20 }).notNull(), // "user" or "assistant"
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [index("IDX_chat_user").on(table.userId)]);
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type SpotifyToken = typeof spotifyTokens.$inferSelect;
 export type InsertSpotifyToken = typeof spotifyTokens.$inferInsert;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = typeof chatMessages.$inferInsert;
