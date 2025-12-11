@@ -6,7 +6,63 @@ import type { NowPlayingResponse } from "@shared/types";
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
-async function callGroq(messages: { role: string; content: string }[]): Promise<string> {
+const spotifyTools = [
+  {
+    type: "function",
+    function: {
+      name: "spotify_play",
+      description: "Startet die Wiedergabe / spielt Musik ab. Nutze diese Funktion wenn der Nutzer 'play', 'abspielen', 'weiter spielen', 'starten' oder ähnliches sagt.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function", 
+    function: {
+      name: "spotify_pause",
+      description: "Pausiert die Wiedergabe / stoppt die Musik. Nutze diese Funktion wenn der Nutzer 'pause', 'pausieren', 'stopp', 'anhalten' oder ähnliches sagt.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "spotify_next",
+      description: "Springt zum nächsten Song. Nutze diese Funktion wenn der Nutzer 'nächster Song', 'skip', 'weiter', 'überspringen' oder ähnliches sagt.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "spotify_previous", 
+      description: "Springt zum vorherigen Song. Nutze diese Funktion wenn der Nutzer 'vorheriger Song', 'zurück', 'letzter Song' oder ähnliches sagt.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  }
+];
+
+interface GroqMessage {
+  role: string;
+  content: string | null;
+  tool_calls?: Array<{
+    id: string;
+    type: string;
+    function: { name: string; arguments: string };
+  }>;
+}
+
+interface GroqResponse {
+  choices: Array<{
+    message: GroqMessage;
+    finish_reason: string;
+  }>;
+}
+
+async function callGroqWithTools(userMessage: string): Promise<{ toolCalls: string[]; response: string }> {
+  const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Du sprichst Deutsch.
+Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück), nutze die passende Funktion.
+Antworte immer kurz und freundlich auf Deutsch.`;
+
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -14,45 +70,49 @@ async function callGroq(messages: { role: string; content: string }[]): Promise<
       "Authorization": `Bearer ${GROQ_API_KEY}`,
     },
     body: JSON.stringify({
-      model: "llama-3.1-8b-instant",
-      messages,
-      max_tokens: 150,
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      tools: spotifyTools,
+      tool_choice: "auto",
+      max_tokens: 200,
       temperature: 0.3,
     }),
   });
   
   if (!response.ok) {
-    throw new Error(`Groq API error: ${response.statusText}`);
+    const errorText = await response.text();
+    throw new Error(`Groq API error: ${response.statusText} - ${errorText}`);
   }
   
-  const data = await response.json();
-  return data.choices[0]?.message?.content || "";
-}
-
-async function parseSpotifyCommand(userMessage: string): Promise<{ action: string | null; response: string }> {
-  const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Analysiere die Nachricht und bestimme die Aktion.
-
-Mögliche Aktionen:
-- "play" - wenn der Nutzer abspielen/play/weiter spielen möchte
-- "pause" - wenn der Nutzer pausieren/stoppen möchte  
-- "next" - wenn der Nutzer den nächsten Song/skip/weiter möchte
-- "previous" - wenn der Nutzer den vorherigen Song/zurück möchte
-- null - wenn keine Aktion erkannt wird
-
-Antworte NUR im JSON-Format:
-{"action": "play|pause|next|previous|null", "response": "Kurze freundliche Antwort auf Deutsch"}`;
-
-  const result = await callGroq([
-    { role: "system", content: systemPrompt },
-    { role: "user", content: userMessage },
-  ]);
+  const data: GroqResponse = await response.json();
+  const message = data.choices[0]?.message;
   
-  try {
-    const parsed = JSON.parse(result);
-    return { action: parsed.action, response: parsed.response };
-  } catch {
-    return { action: null, response: result };
+  const toolCalls: string[] = [];
+  if (message?.tool_calls && message.tool_calls.length > 0) {
+    for (const toolCall of message.tool_calls) {
+      const fnName = toolCall.function.name;
+      if (fnName.startsWith("spotify_")) {
+        toolCalls.push(fnName.replace("spotify_", ""));
+      }
+    }
   }
+  
+  let textResponse = message?.content || "";
+  
+  if (toolCalls.length > 0 && !textResponse) {
+    const actionTexts: Record<string, string> = {
+      play: "Alles klar, ich starte die Wiedergabe!",
+      pause: "Musik wird pausiert.",
+      next: "Ich springe zum nächsten Song!",
+      previous: "Zurück zum vorherigen Song!",
+    };
+    textResponse = toolCalls.map(t => actionTexts[t] || "Erledigt!").join(" ");
+  }
+  
+  return { toolCalls, response: textResponse };
 }
 
 export async function registerRoutes(
@@ -224,7 +284,7 @@ export async function registerRoutes(
     }
   });
 
-  // Chatbot endpoint
+  // Chatbot endpoint with function calling
   app.post("/api/chat", async (req, res) => {
     if (!(await isAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -241,28 +301,28 @@ export async function registerRoutes(
     }
     
     try {
-      const { action, response } = await parseSpotifyCommand(message);
-      let actionExecuted = false;
+      const { toolCalls, response } = await callGroqWithTools(message);
+      const executedActions: string[] = [];
       let actionError: string | null = null;
       
-      if (action && await isAuthenticated()) {
+      for (const action of toolCalls) {
         try {
           switch (action) {
             case "play":
               await spotifyApiRequest("/play", "PUT");
-              actionExecuted = true;
+              executedActions.push("play");
               break;
             case "pause":
               await spotifyApiRequest("/pause", "PUT");
-              actionExecuted = true;
+              executedActions.push("pause");
               break;
             case "next":
               await spotifyApiRequest("/next", "POST");
-              actionExecuted = true;
+              executedActions.push("next");
               break;
             case "previous":
               await spotifyApiRequest("/previous", "POST");
-              actionExecuted = true;
+              executedActions.push("previous");
               break;
           }
         } catch (err: any) {
@@ -272,8 +332,9 @@ export async function registerRoutes(
       
       res.json({
         response,
-        action,
-        actionExecuted,
+        actions: toolCalls,
+        executedActions,
+        actionExecuted: executedActions.length > 0,
         actionError,
       });
     } catch (error: any) {
