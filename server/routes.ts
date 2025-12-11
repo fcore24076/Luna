@@ -415,6 +415,38 @@ export async function registerRoutes(
     }
   });
 
+  // Get chat history for current user
+  app.get("/api/chat/history", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      const messages = await storage.getChatMessages(userId, 100);
+      res.json({ messages });
+    } catch (error: any) {
+      console.error("Get chat history error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Clear chat history for current user
+  app.delete("/api/chat/history", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      await storage.clearChatHistory(userId);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Clear chat history error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Chatbot endpoint with function calling (per-user)
   app.post("/api/chat", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
@@ -422,7 +454,7 @@ export async function registerRoutes(
       return res.status(401).json({ error: "not_authenticated" });
     }
     
-    const { message, chatHistory } = req.body;
+    const { message } = req.body;
     
     if (!message || typeof message !== "string") {
       return res.status(400).json({ error: "Message required" });
@@ -432,13 +464,21 @@ export async function registerRoutes(
       return res.status(500).json({ error: "Groq API not configured" });
     }
     
-    const validHistory: ChatHistoryMessage[] = Array.isArray(chatHistory) 
-      ? chatHistory.filter((msg: any) => 
-          msg && 
-          typeof msg.content === "string" && 
-          (msg.role === "user" || msg.role === "assistant")
-        ).slice(-10)
-      : [];
+    // Get chat history from database
+    const dbMessages = await storage.getChatMessages(userId, 20);
+    const validHistory: ChatHistoryMessage[] = dbMessages.map(msg => ({
+      role: msg.role as "user" | "assistant",
+      content: msg.content,
+    }));
+    
+    // Save user message to database
+    const userMsgId = `${userId}-${Date.now()}-user`;
+    await storage.addChatMessage({
+      id: userMsgId,
+      userId,
+      role: "user",
+      content: message,
+    });
     
     try {
       const { toolCalls, response } = await callGroqWithTools(message, validHistory);
@@ -480,6 +520,15 @@ export async function registerRoutes(
           actionError = err.message;
         }
       }
+      
+      // Save assistant response to database
+      const assistantMsgId = `${userId}-${Date.now()}-assistant`;
+      await storage.addChatMessage({
+        id: assistantMsgId,
+        userId,
+        role: "assistant",
+        content: finalResponse,
+      });
       
       res.json({
         response: finalResponse,
