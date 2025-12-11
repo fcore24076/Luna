@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout, spotifyApiRequest } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack } from "./spotify";
 import type { NowPlayingResponse } from "@shared/types";
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
@@ -11,7 +11,7 @@ const spotifyTools = [
     type: "function",
     function: {
       name: "spotify_play",
-      description: "Startet die Wiedergabe / spielt Musik ab. Nutze diese Funktion wenn der Nutzer 'play', 'abspielen', 'weiter spielen', 'starten' oder ähnliches sagt.",
+      description: "Startet die Wiedergabe / spielt Musik ab. Nutze diese Funktion wenn der Nutzer 'play', 'abspielen', 'weiter spielen', 'starten' oder ähnliches sagt OHNE einen bestimmten Song zu nennen.",
       parameters: { type: "object", properties: {}, required: [] }
     }
   },
@@ -38,6 +38,27 @@ const spotifyTools = [
       description: "Springt zum vorherigen Song. Nutze diese Funktion wenn der Nutzer 'vorheriger Song', 'zurück', 'letzter Song' oder ähnliches sagt.",
       parameters: { type: "object", properties: {}, required: [] }
     }
+  },
+  {
+    type: "function",
+    function: {
+      name: "spotify_play_song",
+      description: "Sucht und spielt einen bestimmten Song ab. Nutze diese Funktion wenn der Nutzer einen BESTIMMTEN Song hören möchte, z.B. 'spiel Bohemian Rhapsody', 'ich möchte Shape of You hören', 'kannst du Blinding Lights spielen'.",
+      parameters: {
+        type: "object",
+        properties: {
+          song_name: {
+            type: "string",
+            description: "Der Name des Songs den der Nutzer hören möchte"
+          },
+          artist_name: {
+            type: "string",
+            description: "Optional: Der Name des Künstlers/der Band"
+          }
+        },
+        required: ["song_name"]
+      }
+    }
   }
 ];
 
@@ -58,9 +79,15 @@ interface GroqResponse {
   }>;
 }
 
-async function callGroqWithTools(userMessage: string): Promise<{ toolCalls: string[]; response: string }> {
+interface ToolCallResult {
+  action: string;
+  args?: { song_name?: string; artist_name?: string };
+}
+
+async function callGroqWithTools(userMessage: string): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
   const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Du sprichst Deutsch.
-Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück), nutze die passende Funktion.
+Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
+Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Antworte immer kurz und freundlich auf Deutsch.`;
 
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -90,12 +117,23 @@ Antworte immer kurz und freundlich auf Deutsch.`;
   const data: GroqResponse = await response.json();
   const message = data.choices[0]?.message;
   
-  const toolCalls: string[] = [];
+  const toolCalls: ToolCallResult[] = [];
   if (message?.tool_calls && message.tool_calls.length > 0) {
     for (const toolCall of message.tool_calls) {
       const fnName = toolCall.function.name;
       if (fnName.startsWith("spotify_")) {
-        toolCalls.push(fnName.replace("spotify_", ""));
+        const action = fnName.replace("spotify_", "");
+        let args: { song_name?: string; artist_name?: string } | undefined;
+        
+        if (action === "play_song") {
+          try {
+            args = JSON.parse(toolCall.function.arguments);
+          } catch {
+            args = undefined;
+          }
+        }
+        
+        toolCalls.push({ action, args });
       }
     }
   }
@@ -108,8 +146,9 @@ Antworte immer kurz und freundlich auf Deutsch.`;
       pause: "Musik wird pausiert.",
       next: "Ich springe zum nächsten Song!",
       previous: "Zurück zum vorherigen Song!",
+      play_song: "Ich suche den Song...",
     };
-    textResponse = toolCalls.map(t => actionTexts[t] || "Erledigt!").join(" ");
+    textResponse = toolCalls.map(t => actionTexts[t.action] || "Erledigt!").join(" ");
   }
   
   return { toolCalls, response: textResponse };
@@ -304,10 +343,11 @@ export async function registerRoutes(
       const { toolCalls, response } = await callGroqWithTools(message);
       const executedActions: string[] = [];
       let actionError: string | null = null;
+      let finalResponse = response;
       
-      for (const action of toolCalls) {
+      for (const toolCall of toolCalls) {
         try {
-          switch (action) {
+          switch (toolCall.action) {
             case "play":
               await spotifyApiRequest("/play", "PUT");
               executedActions.push("play");
@@ -324,6 +364,16 @@ export async function registerRoutes(
               await spotifyApiRequest("/previous", "POST");
               executedActions.push("previous");
               break;
+            case "play_song":
+              if (toolCall.args?.song_name) {
+                const query = toolCall.args.artist_name 
+                  ? `${toolCall.args.song_name} ${toolCall.args.artist_name}`
+                  : toolCall.args.song_name;
+                const result = await searchAndPlayTrack(query);
+                executedActions.push("play_song");
+                finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
+              }
+              break;
           }
         } catch (err: any) {
           actionError = err.message;
@@ -331,8 +381,8 @@ export async function registerRoutes(
       }
       
       res.json({
-        response,
-        actions: toolCalls,
+        response: finalResponse,
+        actions: toolCalls.map(t => t.action),
         executedActions,
         actionExecuted: executedActions.length > 0,
         actionError,

@@ -173,7 +173,7 @@ export async function getSpotifyClient(): Promise<SpotifyApi> {
   return spotify;
 }
 
-export async function spotifyApiRequest(endpoint: string, method: string = 'PUT'): Promise<void> {
+export async function spotifyApiRequest(endpoint: string, method: string = 'PUT', body?: object): Promise<void> {
   let tokenData = await loadTokenFromDb();
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
@@ -189,11 +189,68 @@ export async function spotifyApiRequest(endpoint: string, method: string = 'PUT'
     headers: {
       'Authorization': `Bearer ${tokenData!.accessToken}`,
       'Content-Type': 'application/json'
-    }
+    },
+    body: body ? JSON.stringify(body) : undefined
   });
   
   if (!response.ok && response.status !== 204) {
     const errorText = await response.text();
     throw new Error(errorText || `Spotify API error: ${response.status}`);
   }
+}
+
+export async function searchAndPlayTrack(query: string): Promise<{ trackName: string; artistName: string }> {
+  let tokenData = await loadTokenFromDb();
+  if (!tokenData) {
+    throw new Error('Not authenticated - please login with Spotify');
+  }
+  
+  if (Date.now() > tokenData.expiresAt - 300000) {
+    await refreshAccessToken();
+    tokenData = await loadTokenFromDb();
+  }
+  
+  const searchParams = new URLSearchParams({
+    q: query,
+    type: 'track',
+    limit: '1'
+  });
+  
+  const searchResponse = await fetch(`https://api.spotify.com/v1/search?${searchParams}`, {
+    headers: {
+      'Authorization': `Bearer ${tokenData!.accessToken}`
+    }
+  });
+  
+  if (!searchResponse.ok) {
+    throw new Error('Suche fehlgeschlagen');
+  }
+  
+  const searchData = await searchResponse.json();
+  const track = searchData.tracks?.items?.[0];
+  
+  if (!track) {
+    throw new Error('Kein Song gefunden');
+  }
+  
+  const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
+    method: 'PUT',
+    headers: {
+      'Authorization': `Bearer ${tokenData!.accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      uris: [track.uri]
+    })
+  });
+  
+  if (!playResponse.ok && playResponse.status !== 204) {
+    const errorText = await playResponse.text();
+    throw new Error(errorText || 'Wiedergabe fehlgeschlagen');
+  }
+  
+  return {
+    trackName: track.name,
+    artistName: track.artists.map((a: { name: string }) => a.name).join(', ')
+  };
 }
