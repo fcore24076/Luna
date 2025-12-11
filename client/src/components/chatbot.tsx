@@ -1,18 +1,22 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
+import type { NowPlayingResponse } from "@shared/types";
 
 interface Message {
   id: number;
   role: "user" | "assistant";
   content: string;
   timestamp?: string;
+  albumCover?: string;
+  trackInfo?: { name: string; artist: string };
 }
 
 interface ChatResponse {
   response: string;
-  action: string | null;
+  actions: string[];
+  executedActions: string[];
   actionExecuted: boolean;
   actionError: string | null;
 }
@@ -29,9 +33,35 @@ export function Chatbot() {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
+  const [showControls, setShowControls] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
+
+  const { data: nowPlaying } = useQuery<NowPlayingResponse>({
+    queryKey: ["/api/now-playing"],
+    refetchInterval: 3000,
+  });
+
+  const playMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/player/play"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] }),
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/player/pause"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] }),
+  });
+
+  const nextMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/player/next"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] }),
+  });
+
+  const prevMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/player/previous"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] }),
+  });
 
   const sendMessage = useCallback((messageText: string) => {
     if (!messageText.trim()) return;
@@ -44,6 +74,8 @@ export function Chatbot() {
     chatMutation.mutate(messageText.trim());
   }, []);
 
+  const [pendingAlbumMessageId, setPendingAlbumMessageId] = useState<number | null>(null);
+  
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const chatHistory = messages
@@ -53,17 +85,25 @@ export function Chatbot() {
       return res.json() as Promise<ChatResponse>;
     },
     onSuccess: (data) => {
+      const messageId = Date.now();
+      const playSongExecuted = data.actionExecuted && data.executedActions?.includes("play_song");
+      
       setMessages((prev) => [
         ...prev,
         {
-          id: Date.now(),
+          id: messageId,
           role: "assistant",
           content: data.response,
           timestamp: "Jetzt",
         },
       ]);
+      
       if (data.actionExecuted) {
         queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] });
+      }
+      
+      if (playSongExecuted) {
+        setPendingAlbumMessageId(messageId);
       }
     },
     onError: () => {
@@ -78,6 +118,26 @@ export function Chatbot() {
       ]);
     },
   });
+  
+  useEffect(() => {
+    if (pendingAlbumMessageId && nowPlaying?.track) {
+      setMessages((prev) => 
+        prev.map((msg) => 
+          msg.id === pendingAlbumMessageId 
+            ? {
+                ...msg,
+                albumCover: nowPlaying.track?.album.images[0]?.url,
+                trackInfo: nowPlaying.track ? {
+                  name: nowPlaying.track.name,
+                  artist: nowPlaying.track.artists.map(a => a.name).join(", ")
+                } : undefined
+              }
+            : msg
+        )
+      );
+      setPendingAlbumMessageId(null);
+    }
+  }, [pendingAlbumMessageId, nowPlaying]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)) {
@@ -550,6 +610,135 @@ export function Chatbot() {
             font-size: 1rem;
           }
         }
+        
+        .luna-album-card {
+          background: rgba(30, 41, 59, 0.9);
+          border-radius: 12px;
+          padding: 1rem;
+          margin-top: 0.8rem;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .luna-album-cover {
+          width: 180px;
+          height: 180px;
+          border-radius: 8px;
+          overflow: hidden;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+        
+        .luna-album-cover img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+        
+        .luna-album-info {
+          margin-top: 0.8rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+        
+        .luna-album-info svg {
+          fill: #1DB954;
+          width: 16px;
+          height: 16px;
+        }
+        
+        .luna-album-title {
+          font-weight: 600;
+          font-size: 0.9rem;
+          color: var(--text-color);
+        }
+        
+        .luna-album-artist {
+          font-size: 0.85rem;
+          color: var(--text-light);
+        }
+        
+        .luna-controls {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          padding: 0.8rem 1.2rem;
+          background: rgba(30, 41, 59, 0.95);
+          border-radius: 999px;
+          margin: 0 auto 1rem;
+          width: fit-content;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(10px);
+        }
+        
+        .luna-controls-btn {
+          background: transparent;
+          border: none;
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          color: var(--text-color);
+          transition: all 0.2s ease;
+        }
+        
+        .luna-controls-btn:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .luna-controls-btn.play-btn {
+          background: #1DB954;
+          color: white;
+          width: 44px;
+          height: 44px;
+        }
+        
+        .luna-controls-btn.play-btn:hover {
+          transform: scale(1.05);
+          background: #1ed760;
+        }
+        
+        .luna-controls-info {
+          display: flex;
+          flex-direction: column;
+          margin-left: 0.5rem;
+          max-width: 120px;
+        }
+        
+        .luna-controls-track {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: var(--text-color);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        
+        .luna-controls-artist {
+          font-size: 0.75rem;
+          color: var(--text-light);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        
+        .luna-controls-spotify {
+          background: transparent;
+          border: none;
+          padding: 0.3rem 0.6rem;
+          display: flex;
+          align-items: center;
+          cursor: pointer;
+        }
+        
+        .luna-controls-spotify svg {
+          fill: #1DB954;
+          width: 24px;
+          height: 24px;
+        }
       `}</style>
       
       <div className="luna-app" data-testid="chatbot-container">
@@ -591,6 +780,19 @@ export function Chatbot() {
                   </div>
                 )}
                 <div>
+                  {msg.albumCover && (
+                    <div className="luna-album-card" data-testid={`album-card-${msg.id}`}>
+                      <div className="luna-album-cover">
+                        <img src={msg.albumCover} alt={msg.trackInfo?.name || "Album"} />
+                      </div>
+                      <div className="luna-album-info">
+                        <svg viewBox="0 0 24 24">
+                          <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                        </svg>
+                        <span className="luna-album-title">{msg.trackInfo?.name} - {msg.trackInfo?.artist}</span>
+                      </div>
+                    </div>
+                  )}
                   <div className="luna-message-bubble" data-testid={`message-${msg.role}-${msg.id}`}>
                     {msg.content}
                   </div>
@@ -612,6 +814,60 @@ export function Chatbot() {
               </div>
             )}
           </div>
+          
+          {showControls && nowPlaying?.track && (
+            <div className="luna-controls" data-testid="playback-controls">
+              <button className="luna-controls-spotify" data-testid="button-spotify-logo">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+                </svg>
+              </button>
+              
+              <button 
+                className="luna-controls-btn" 
+                onClick={() => prevMutation.mutate()}
+                disabled={prevMutation.isPending}
+                data-testid="button-previous"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                </svg>
+              </button>
+              
+              <button 
+                className="luna-controls-btn play-btn" 
+                onClick={() => nowPlaying.isPlaying ? pauseMutation.mutate() : playMutation.mutate()}
+                disabled={playMutation.isPending || pauseMutation.isPending}
+                data-testid="button-play-pause"
+              >
+                {nowPlaying.isPlaying ? (
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                  </svg>
+                ) : (
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z"/>
+                  </svg>
+                )}
+              </button>
+              
+              <button 
+                className="luna-controls-btn" 
+                onClick={() => nextMutation.mutate()}
+                disabled={nextMutation.isPending}
+                data-testid="button-next"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+                </svg>
+              </button>
+              
+              <div className="luna-controls-info">
+                <span className="luna-controls-track" data-testid="text-current-track">{nowPlaying.track.name}</span>
+                <span className="luna-controls-artist" data-testid="text-current-artist">{nowPlaying.track.artists.map(a => a.name).join(", ")}</span>
+              </div>
+            </div>
+          )}
           
           <div className="luna-input-container">
             <form onSubmit={handleSubmit} className="luna-input-wrapper">
