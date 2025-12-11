@@ -463,8 +463,10 @@ export function Chatbot() {
           border: 2px solid transparent;
           display: flex;
           align-items: center;
-          padding-right: 0.5rem;
+          padding-right: 0.75rem;
           transition: border-color 0.3s ease;
+          width: 100%;
+          box-sizing: border-box;
         }
         
         .luna-input-wrapper:focus-within {
@@ -488,8 +490,10 @@ export function Chatbot() {
         
         .luna-input-actions {
           display: flex;
-          gap: 0.5rem;
+          gap: 0.3rem;
           align-items: center;
+          flex-shrink: 0;
+          padding-right: 0.25rem;
         }
         
         .luna-btn-mic,
