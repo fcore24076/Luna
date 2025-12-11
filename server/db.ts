@@ -13,8 +13,15 @@ export const db = drizzle(pool);
 
 // Initialize database schema on startup
 export async function initializeDatabase() {
+  let client;
   try {
-    const client = await pool.connect();
+    client = await Promise.race([
+      pool.connect(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Database connection timeout")), 10000)
+      ),
+    ]) as any;
+
     try {
       // Create sessions table if it doesn't exist
       await client.query(`
@@ -59,6 +66,7 @@ export async function initializeDatabase() {
     }
   } catch (error) {
     console.error("Failed to initialize database schema:", error);
-    throw error;
+    // Don't throw - allow app to continue even if schema init fails
+    // The queries will fail later if tables don't exist, which is acceptable
   }
 }
