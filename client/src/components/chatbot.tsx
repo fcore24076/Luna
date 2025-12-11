@@ -33,7 +33,7 @@ export function Chatbot() {
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -542,6 +542,11 @@ export function Chatbot() {
           fill: #1DB954;
         }
         
+        .luna-btn-spotify.active {
+          background: rgba(29, 185, 84, 0.2);
+          border-radius: 50%;
+        }
+        
         @media (max-width: 768px) {
           .luna-header {
             padding: 0.8rem 1rem;
@@ -758,7 +763,16 @@ export function Chatbot() {
             <span className="luna-logo-text">Luna</span>
           </div>
           
-          <button className="luna-header-btn" data-testid="button-logout">
+          <button 
+            className="luna-header-btn" 
+            onClick={async () => {
+              try {
+                await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+              } catch {}
+              window.location.href = '/api/replit-logout';
+            }}
+            data-testid="button-logout"
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
               <polyline points="16 17 21 12 16 7"></polyline>
@@ -817,7 +831,11 @@ export function Chatbot() {
           
           {showControls && nowPlaying?.track && (
             <div className="luna-controls" data-testid="playback-controls">
-              <button className="luna-controls-spotify" data-testid="button-spotify-logo">
+              <button 
+                className="luna-controls-spotify" 
+                onClick={() => setShowControls(false)}
+                data-testid="button-spotify-logo"
+              >
                 <svg viewBox="0 0 24 24">
                   <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
                 </svg>
@@ -883,7 +901,12 @@ export function Chatbot() {
               />
               
               <div className="luna-input-actions">
-                <button type="button" className="luna-btn-spotify" data-testid="button-spotify">
+                <button 
+                  type="button" 
+                  className={`luna-btn-spotify ${showControls ? 'active' : ''}`} 
+                  onClick={() => setShowControls(!showControls)}
+                  data-testid="button-spotify"
+                >
                   <svg viewBox="0 0 24 24">
                     <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
                   </svg>
