@@ -1,10 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { MessageCircle, Send, X, Bot, User, Mic, MicOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Send, Bot, User, Mic } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface Message {
@@ -23,7 +19,6 @@ interface ChatResponse {
 }
 
 export function Chatbot() {
-  const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     { id: 0, role: "assistant", content: "Hallo! Ich bin dein Musik-Assistent. Sag mir, was du hören möchtest - z.B. 'Play', 'Pause', 'Nächster Song' oder 'Vorheriger Song'." }
   ]);
@@ -32,48 +27,18 @@ export function Chatbot() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const hasSpeechSupport = useRef(false);
 
-  useEffect(() => {
-    if (typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.lang = "de-DE";
-      recognitionRef.current.continuous = false;
-      recognitionRef.current.interimResults = false;
-
-      recognitionRef.current.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        setInput(transcript);
-        setIsListening(false);
-      };
-
-      recognitionRef.current.onerror = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current.onend = () => {
-        setIsListening(false);
-      };
-    }
-
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
-    };
+  const sendMessage = useCallback((messageText: string) => {
+    if (!messageText.trim()) return;
+    
+    setMessages((prev) => [
+      ...prev,
+      { id: Date.now(), role: "user", content: messageText.trim() },
+    ]);
+    setInput("");
+    chatMutation.mutate(messageText.trim());
   }, []);
-
-  const toggleListening = () => {
-    if (!recognitionRef.current) return;
-
-    if (isListening) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-    } else {
-      recognitionRef.current.start();
-      setIsListening(true);
-    }
-  };
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
@@ -111,143 +76,282 @@ export function Chatbot() {
   });
 
   useEffect(() => {
+    if (typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.lang = "de-DE";
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      hasSpeechSupport.current = true;
+
+      recognitionRef.current.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setIsListening(false);
+        if (transcript.trim()) {
+          sendMessage(transcript);
+        }
+      };
+
+      recognitionRef.current.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, [sendMessage]);
+
+  const startListening = () => {
+    if (!recognitionRef.current || chatMutation.isPending) return;
+    recognitionRef.current.start();
+    setIsListening(true);
+  };
+
+  useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
 
-  useEffect(() => {
-    if (isOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isOpen]);
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || chatMutation.isPending) return;
-
-    const userMessage = input.trim();
-    setMessages((prev) => [
-      ...prev,
-      { id: Date.now(), role: "user", content: userMessage },
-    ]);
-    setInput("");
-    chatMutation.mutate(userMessage);
+    sendMessage(input);
   };
 
-  if (!isOpen) {
-    return (
-      <Button
-        size="icon"
-        className="fixed bottom-4 right-4 md:bottom-6 md:right-6 w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg z-50"
-        onClick={() => setIsOpen(true)}
-        data-testid="button-open-chat"
-      >
-        <MessageCircle className="w-5 h-5 md:w-6 md:h-6" />
-      </Button>
-    );
-  }
-
   return (
-    <Card className="fixed bottom-0 right-0 left-0 md:bottom-6 md:right-6 md:left-auto w-full md:w-96 h-[60vh] md:h-[28rem] flex flex-col shadow-xl z-50 rounded-t-xl md:rounded-xl">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 border-b">
-        <div className="flex items-center gap-2">
-          <Bot className="w-5 h-5 text-primary" />
-          <span className="font-semibold text-sm">Musik-Assistent</span>
+    <div className="fixed inset-0 flex flex-col luna-chat-container" data-testid="chatbot-container">
+      <style>{`
+        .luna-chat-container {
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+          background-attachment: fixed;
+        }
+        .luna-chat-container::before {
+          content: '';
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          background: 
+            radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+            radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.15) 0%, transparent 50%),
+            radial-gradient(circle at 40% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
+          pointer-events: none;
+          z-index: 0;
+        }
+        .luna-header {
+          background: rgba(15, 23, 42, 0.8);
+          backdrop-filter: blur(20px);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+          position: relative;
+          z-index: 10;
+        }
+        .luna-messages {
+          position: relative;
+          z-index: 1;
+        }
+        .luna-message-assistant {
+          background: rgba(51, 65, 85, 0.8);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(10px);
+        }
+        .luna-message-user {
+          background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        }
+        .luna-input-container {
+          background: rgba(15, 23, 42, 0.9);
+          backdrop-filter: blur(20px);
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+          position: relative;
+          z-index: 10;
+        }
+        .luna-input {
+          background: rgba(30, 41, 59, 0.8);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #f8fafc;
+        }
+        .luna-input::placeholder {
+          color: rgba(248, 250, 252, 0.5);
+        }
+        .luna-input:focus {
+          border-color: #6366f1;
+          outline: none;
+          box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+        .luna-send-btn {
+          background: linear-gradient(135deg, #6366f1, #8b5cf6);
+          transition: all 0.3s ease;
+        }
+        .luna-send-btn:hover:not(:disabled) {
+          transform: scale(1.05);
+          box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+        }
+        .luna-send-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .luna-mic-btn {
+          background: rgba(30, 41, 59, 0.8);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          transition: all 0.3s ease;
+        }
+        .luna-mic-btn:hover:not(:disabled) {
+          border-color: #6366f1;
+          box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+        }
+        .luna-mic-btn.listening {
+          background: linear-gradient(135deg, #ec4899, #f472b6);
+          border-color: #ec4899;
+          animation: pulse-glow 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse-glow {
+          0%, 100% {
+            box-shadow: 0 0 10px rgba(236, 72, 153, 0.5);
+          }
+          50% {
+            box-shadow: 0 0 25px rgba(236, 72, 153, 0.8);
+          }
+        }
+        .luna-avatar-assistant {
+          background: linear-gradient(135deg, #334155, #475569);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .luna-avatar-user {
+          background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        }
+        .luna-typing-indicator span {
+          animation: typing-bounce 1.4s ease-in-out infinite;
+        }
+        .luna-typing-indicator span:nth-child(2) {
+          animation-delay: 0.2s;
+        }
+        .luna-typing-indicator span:nth-child(3) {
+          animation-delay: 0.4s;
+        }
+        @keyframes typing-bounce {
+          0%, 60%, 100% {
+            transform: translateY(0);
+          }
+          30% {
+            transform: translateY(-4px);
+          }
+        }
+      `}</style>
+
+      <header className="luna-header px-4 py-3 md:px-6 md:py-4">
+        <div className="flex items-center gap-3 max-w-4xl mx-auto w-full">
+          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl luna-avatar-assistant flex items-center justify-center">
+            <Bot className="w-5 h-5 md:w-6 md:h-6 text-white" />
+          </div>
+          <div className="flex-1">
+            <h1 className="text-white font-bold text-base md:text-lg">Musik-Assistent</h1>
+            <div className="flex items-center gap-1.5">
+              <div className="w-2 h-2 bg-green-500 rounded-full" />
+              <span className="text-green-400 text-xs md:text-sm">Online</span>
+            </div>
+          </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsOpen(false)}
-          data-testid="button-close-chat"
-        >
-          <X className="w-4 h-4" />
-        </Button>
-      </CardHeader>
-      
-      <CardContent className="flex-1 p-0 overflow-hidden">
-        <ScrollArea className="h-full p-3" ref={scrollRef}>
-          <div className="flex flex-col gap-3">
-            {messages.map((msg) => (
+      </header>
+
+      <div 
+        ref={scrollRef}
+        className="luna-messages flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6"
+      >
+        <div className="max-w-4xl mx-auto flex flex-col gap-4">
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex items-end gap-2 md:gap-3 ${
+                msg.role === "user" ? "flex-row-reverse" : ""
+              }`}
+            >
               <div
-                key={msg.id}
-                className={`flex items-start gap-2 ${
-                  msg.role === "user" ? "flex-row-reverse" : ""
+                className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  msg.role === "user" ? "luna-avatar-user" : "luna-avatar-assistant"
                 }`}
               >
-                <div
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                    msg.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted"
-                  }`}
-                >
-                  {msg.role === "user" ? (
-                    <User className="w-4 h-4" />
-                  ) : (
-                    <Bot className="w-4 h-4" />
-                  )}
-                </div>
-                <div
-                  className={`px-3 py-2 rounded-lg text-sm max-w-[75%] ${
-                    msg.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted"
-                  }`}
-                  data-testid={`message-${msg.role}-${msg.id}`}
-                >
-                  {msg.content}
+                {msg.role === "user" ? (
+                  <User className="w-4 h-4 md:w-5 md:h-5 text-white" />
+                ) : (
+                  <Bot className="w-4 h-4 md:w-5 md:h-5 text-white" />
+                )}
+              </div>
+              <div
+                className={`px-4 py-3 rounded-2xl text-sm md:text-base max-w-[75%] ${
+                  msg.role === "user"
+                    ? "luna-message-user text-white rounded-br-md"
+                    : "luna-message-assistant text-slate-100 rounded-bl-md"
+                }`}
+                data-testid={`message-${msg.role}-${msg.id}`}
+              >
+                {msg.content}
+              </div>
+            </div>
+          ))}
+          
+          {chatMutation.isPending && (
+            <div className="flex items-end gap-2 md:gap-3">
+              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl luna-avatar-assistant flex items-center justify-center shrink-0">
+                <Bot className="w-4 h-4 md:w-5 md:h-5 text-white" />
+              </div>
+              <div className="luna-message-assistant px-4 py-3 rounded-2xl rounded-bl-md">
+                <div className="luna-typing-indicator flex gap-1">
+                  <span className="w-2 h-2 bg-slate-400 rounded-full" />
+                  <span className="w-2 h-2 bg-slate-400 rounded-full" />
+                  <span className="w-2 h-2 bg-slate-400 rounded-full" />
                 </div>
               </div>
-            ))}
-            {chatMutation.isPending && (
-              <div className="flex items-start gap-2">
-                <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center shrink-0">
-                  <Bot className="w-4 h-4" />
-                </div>
-                <div className="px-3 py-2 rounded-lg bg-muted text-sm">
-                  <span className="animate-pulse">Schreibe...</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </ScrollArea>
-      </CardContent>
+            </div>
+          )}
+        </div>
+      </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="p-3 border-t flex gap-2"
-      >
-        {recognitionRef.current && (
-          <Button
-            type="button"
-            size="icon"
-            variant={isListening ? "default" : "ghost"}
-            onClick={toggleListening}
-            disabled={chatMutation.isPending}
-            data-testid="button-voice-input"
-            className={isListening ? "animate-pulse" : ""}
-          >
-            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          </Button>
-        )}
-        <Input
-          ref={inputRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={isListening ? "Sprich jetzt..." : "Nachricht eingeben..."}
-          disabled={chatMutation.isPending || isListening}
-          data-testid="input-chat-message"
-        />
-        <Button
-          type="submit"
-          size="icon"
-          disabled={!input.trim() || chatMutation.isPending}
-          data-testid="button-send-message"
+      <div className="luna-input-container px-4 py-3 md:px-6 md:py-4">
+        <form
+          onSubmit={handleSubmit}
+          className="max-w-4xl mx-auto flex items-center gap-2 md:gap-3"
         >
-          <Send className="w-4 h-4" />
-        </Button>
-      </form>
-    </Card>
+          {hasSpeechSupport.current && (
+            <button
+              type="button"
+              onClick={startListening}
+              disabled={chatMutation.isPending || isListening}
+              className={`luna-mic-btn w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center text-white shrink-0 ${isListening ? 'listening' : ''}`}
+              data-testid="button-voice-input"
+            >
+              <Mic className="w-5 h-5 md:w-6 md:h-6" />
+            </button>
+          )}
+          
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={isListening ? "Ich höre zu..." : "Nachricht eingeben..."}
+            disabled={chatMutation.isPending || isListening}
+            className="luna-input flex-1 px-4 py-3 rounded-xl text-sm md:text-base"
+            data-testid="input-chat-message"
+          />
+          
+          <button
+            type="submit"
+            disabled={!input.trim() || chatMutation.isPending}
+            className="luna-send-btn w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center text-white shrink-0"
+            data-testid="button-send-message"
+          >
+            <Send className="w-5 h-5 md:w-6 md:h-6" />
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }

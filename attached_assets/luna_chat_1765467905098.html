@@ -1,0 +1,2787 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Luna - Chat</title>
+    <link rel="icon" type="image/x-icon" href="/static/lunabild.ico">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* CSS Styling */
+        :root {
+            --primary-color: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4338ca;
+            --secondary-color: #1e293b;
+            --accent-color: #ec4899;
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --text-light: #cbd5e1;
+            --chat-bg: rgba(30, 41, 59, 0.6);
+            --luna-msg-bg: rgba(51, 65, 85, 0.8);
+            --user-msg-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+            --user-msg-color: white;
+            --luna-msg-color: #f8fafc;
+            --border-radius: 20px;
+            --box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            --transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --neon-glow: 0 0 30px rgba(99, 102, 241, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+            background: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 80%, rgba(139, 92, 246, 0.2) 0%, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(135deg, transparent 0%, rgba(99, 102, 241, 0.1) 50%, transparent 100%),
+                linear-gradient(45deg, transparent 0%, rgba(236, 72, 153, 0.05) 50%, transparent 100%);
+            pointer-events: none;
+            z-index: -1;
+            animation: backgroundShift 20s ease-in-out infinite;
+        }
+
+        @keyframes backgroundShift {
+            0%, 100% { 
+                background-position: 0% 0%, 100% 100%; 
+                opacity: 0.8;
+            }
+            50% { 
+                background-position: 100% 100%, 0% 0%; 
+                opacity: 1;
+            }
+        }
+
+
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            max-width: 1440px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 0;
+            padding-top: 100px; /* Platz für die fixe Header */
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: transparent;
+            backdrop-filter: none;
+            border-bottom: none;
+            box-shadow: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        header::before {
+            display: none;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            justify-content: center;
+            flex: 1;
+        }
+
+        .logo-icon {
+            background: #666;
+            color: white;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+
+
+        .logo-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .logo-text {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--text-color);
+            letter-spacing: -1px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem; /* Abstand zwischen den Icons */
+        }
+
+        .menu-toggle, .logout-button {
+            background: var(--glass-bg);
+            color: var(--text-light);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: var(--transition);
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .menu-toggle:hover, .logout-button:hover {
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px #333;
+            border-color: var(--primary-color);
+        }
+
+        .menu-toggle::before, .logout-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--primary-color);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .menu-toggle:hover::before, .logout-button:hover::before {
+            opacity: 1;
+        }
+
+        .menu-toggle i, .logout-button i {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Overlay Menu */
+        .overlay-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+            backdrop-filter: blur(30px) saturate(180%);
+            -webkit-backdrop-filter: blur(30px) saturate(180%);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s cubic-bezier(0.25, 0.8, 0.25, 1), visibility 0.5s;
+        }
+
+        .overlay-menu.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .overlay-menu .close-btn {
+            position: absolute;
+            top: 3rem;
+            right: 3rem;
+            font-size: 2.5rem;
+            color: var(--text-light);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+
+
+        .overlay-menu nav ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            text-align: center;
+        }
+
+        .overlay-menu nav ul li {
+            margin: 2rem 0;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .overlay-menu.active nav ul li {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .overlay-menu.active nav ul li:nth-child(1) { transition-delay: 0.2s; }
+        .overlay-menu.active nav ul li:nth-child(2) { transition-delay: 0.3s; }
+        .overlay-menu.active nav ul li:nth-child(3) { transition-delay: 0.4s; }
+        .overlay-menu.active nav ul li:nth-child(4) { transition-delay: 0.5s; }
+
+        .overlay-menu nav ul li a {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--text-color);
+            text-decoration: none;
+            position: relative;
+            padding: 0.5rem 1rem;
+        }
+
+
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            padding: 0.5rem;
+            overflow: visible;
+            min-height: calc(100vh - 120px);
+        }
+
+        .chat-container {
+            background: transparent;
+            backdrop-filter: none;
+            border-radius: 24px;
+            box-shadow: none;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            width: 100%;
+            max-width: 98vw;
+            min-height: auto;
+            margin: 0 auto;
+            overflow: visible;
+            border: none;
+            position: relative;
+        }
+
+        .chat-container::before {
+            display: none;
+        }
+
+        .chat-header {
+            padding: 1.5rem 2rem;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+
+
+        .assistant-avatar {
+            width: 52px;
+            height: 52px;
+            background: #333;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            color: white;
+            overflow: hidden;
+        }
+
+        .assistant-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .assistant-info {
+            flex: 1;
+        }
+
+        .assistant-name {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #fff;
+            margin-bottom: 0.2rem;
+        }
+
+        .assistant-status {
+            font-size: 0.85rem;
+            color: #4CAF50;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #4CAF50;
+            border-radius: 50%;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 2rem;
+            overflow: visible;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            scroll-behavior: smooth;
+            position: relative;
+            z-index: 1;
+            min-height: auto;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #666;
+            border-radius: 4px;
+        }
+
+        .message {
+            max-width: 75%;
+            word-break: break-word;
+            line-height: 1.6;
+            position: relative;
+        }
+
+        /* Spezielle Styling für Nachrichten mit Widgets - sie werden breiter */
+        .message:has(.weather-widget-container),
+        .message:has(.settings-widget-container),
+        .message:has(.reminders-widget-container),
+        .message:has(.timers-widget-container) {
+            max-width: 95%;
+        }
+
+        /* Fallback für Browser ohne :has() Support */
+        .message.has-widget {
+            max-width: 95%;
+        }
+
+
+
+        .message-bubble {
+            padding: 1.2rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid #333;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Message-Bubble für Widget-Nachrichten - passt sich automatisch an Widget-Höhe an */
+        .message:has(.weather-widget-container) .message-bubble,
+        .message:has(.settings-widget-container) .message-bubble,
+        .message:has(.reminders-widget-container) .message-bubble,
+        .message:has(.timers-widget-container) .message-bubble {
+            height: auto;
+            min-height: auto;
+            padding: 1.5rem 2rem;
+        }
+
+        /* Fallback für Browser ohne :has() Support */
+        .message.has-widget .message-bubble {
+            height: auto;
+            min-height: auto;
+            padding: 1.5rem 2rem;
+        }
+
+
+
+        .user-message {
+            align-self: flex-end;
+            margin-left: auto;
+        }
+
+        .user-message .message-bubble {
+            background-color: var(--user-msg-bg);
+            color: var(--user-msg-color);
+            border-bottom-right-radius: 4px;
+        }
+
+        .luna-message {
+            align-self: flex-start;
+            display: flex;
+            gap: 0.8rem;
+            position: relative;
+        }
+
+        /* Luna-Nachrichten mit Widgets können die volle Breite nutzen */
+        .luna-message:has(.weather-widget-container),
+        .luna-message:has(.settings-widget-container),
+        .luna-message:has(.reminders-widget-container),
+        .luna-message:has(.timers-widget-container) {
+            max-width: 98%;
+        }
+
+        /* Fallback für Browser ohne :has() Support */
+        .luna-message.has-widget {
+            max-width: 98%;
+        }
+
+        .luna-message .message-bubble {
+            background-color: var(--luna-msg-bg);
+            color: var(--luna-msg-color);
+            border-bottom-left-radius: 4px;
+            position: relative;
+        }
+
+        /* Context Menu Button (Desktop) */
+        .message-context-button {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 8px;
+            width: 28px;
+            height: 16px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .message-context-button:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: var(--primary-color);
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        /* Drei Punkte Icon - horizontal */
+        .context-dots {
+            width: 3px;
+            height: 3px;
+            background: var(--text-color);
+            border-radius: 50%;
+            position: relative;
+            margin: 0 6px;
+        }
+
+        .context-dots::before,
+        .context-dots::after {
+            content: '';
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: var(--text-color);
+            border-radius: 50%;
+            top: 0;
+        }
+
+        .context-dots::before {
+            left: -6px;
+        }
+
+        .context-dots::after {
+            left: 6px;
+        }
+
+        /* Hover-Effekt für Desktop */
+        @media (hover: hover) {
+            .luna-message:hover .message-context-button {
+                opacity: 1;
+            }
+        }
+
+        /* Touch-Geräte: Button immer sichtbar aber transparent */
+        @media (hover: none) {
+            .message-context-button {
+                opacity: 0.3;
+            }
+        }
+
+        /* Context Menu */
+        .context-menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(25px);
+            border: 2px solid var(--primary-color);
+            border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(99, 102, 241, 0.3);
+            z-index: 1000;
+            min-width: 220px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-15px) scale(0.9);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .context-menu.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        .context-menu-item {
+            padding: 14px 18px;
+            color: var(--text-color);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: transparent;
+        }
+
+        .context-menu-item:last-child {
+            border-bottom: none;
+        }
+
+        .context-menu-item:hover {
+            background: rgba(99, 102, 241, 0.15);
+            color: white;
+            transform: translateX(2px);
+        }
+
+        .context-menu-item i {
+            width: 18px;
+            text-align: center;
+            opacity: 0.9;
+            color: var(--primary-color);
+        }
+
+        /* Long Press Feedback */
+        .message-bubble.long-press-active {
+            background: linear-gradient(135deg, var(--luna-msg-bg), rgba(99, 102, 241, 0.2));
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+        }
+
+        /* Progress Ring für Long Press */
+        .long-press-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+
+        .long-press-indicator.active {
+            opacity: 1;
+        }
+
+        .progress-ring {
+            width: 40px;
+            height: 40px;
+            transform: rotate(-90deg);
+        }
+
+        .progress-ring-circle {
+            stroke: var(--primary-color);
+            stroke-width: 3;
+            fill: transparent;
+            stroke-dasharray: 113; /* 2 * π * 18 */
+            stroke-dashoffset: 113;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 2s linear;
+        }
+
+        .progress-ring.active .progress-ring-circle {
+            stroke-dashoffset: 0;
+        }
+
+        /* Neuer Styling für Album-Cover */
+        .album-cover-container {
+            margin-top: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* Wetter-Widget Styling */
+        .weather-widget-container {
+            margin-top: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .weather-widget {
+            background: #333;
+            border-radius: 16px;
+            padding: 1.5rem;
+            color: white;
+            text-align: center;
+            width: 100%;
+        }
+        
+        .weather-city {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            opacity: 0.9;
+        }
+        
+        .weather-main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .weather-icon {
+            width: 64px;
+            height: 64px;
+            filter: drop-shadow(0 2px 8px #000);
+        }
+        
+        .weather-temp {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+        
+        .weather-description {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            opacity: 0.9;
+            text-transform: capitalize;
+        }
+        
+        .weather-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+            font-size: 0.9rem;
+        }
+        
+        .weather-detail {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0.5rem;
+            background: #333;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .weather-detail-label {
+            opacity: 0.8;
+            font-size: 0.8rem;
+            margin-bottom: 0.2rem;
+        }
+        
+        /* Settings Widget Styling */
+        .settings-widget-container {
+            margin-top: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+        
+        .settings-widget-iframe {
+            width: 100%;
+            height: auto;
+            min-height: 500px;
+            border: none;
+            border-radius: 12px;
+            background: var(--msg-bg);
+            overflow: hidden;
+        }
+        
+        /* Reminders Widget Styling */
+        .reminders-widget-container {
+            margin-top: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+        
+        .reminders-widget-iframe {
+            width: 100%;
+            height: auto;
+            min-height: 500px;
+            border: none;
+            border-radius: 12px;
+            background: var(--msg-bg);
+            overflow: hidden;
+        }
+        
+        /* Timer Widget Styling */
+        .timers-widget-container {
+            margin-top: 0.8rem;
+            border-top: 1px solid #333;
+            padding-top: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+        
+        .timers-widget-iframe {
+            width: 100%;
+            height: auto;
+            min-height: 500px;
+            border: none;
+            border-radius: 12px;
+            background: var(--msg-bg);
+            overflow: hidden;
+        }
+        
+        .weather-detail-value {
+            font-weight: 600;
+        }
+        
+        /* Responsive Anpassungen für Wetter-Widget */
+        @media (max-width: 768px) {
+            .weather-widget {
+                max-width: 240px;
+                padding: 1.2rem;
+            }
+            
+            .weather-icon {
+                width: 56px;
+                height: 56px;
+            }
+            
+            .weather-temp {
+                font-size: 2.2rem;
+            }
+            
+            /* Widgets auf Tablet/Mobile begrenzen */
+            .settings-widget-iframe,
+            .reminders-widget-iframe,
+            .timers-widget-iframe {
+                max-width: 400px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .weather-widget {
+                max-width: 200px;
+                padding: 1rem;
+            }
+            
+            .weather-icon {
+                width: 48px;
+                height: 48px;
+            }
+            
+            .weather-temp {
+                font-size: 2rem;
+            }
+            
+            .weather-details {
+                grid-template-columns: 1fr;
+                gap: 0.5rem;
+            }
+            
+            /* Widgets auf Handy noch stärker begrenzen */
+            .settings-widget-iframe,
+            .reminders-widget-iframe,
+            .timers-widget-iframe {
+                max-width: 320px;
+                height: 400px;
+            }
+        }
+
+        .album-cover {
+            max-width: 240px;
+            max-height: 240px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px #000;
+            transition: transform 0.3s ease;
+            cursor: pointer; /* Zeigt an, dass es klickbar ist */
+            margin-bottom: 0.8rem;
+        }
+
+        .album-cover:hover {
+            transform: scale(1.05);
+        }
+
+        .spotify-link {
+            margin-top: 0.5rem;
+            margin-bottom: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 12px;
+            background-color: #1DB954; /* Spotify Grün */
+            color: white;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .spotify-link i {
+            margin-right: 6px;
+        }
+        
+
+
+        /* Modal Styling für Album-Cover */
+        .album-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+        }
+
+        .album-modal.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .album-modal-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90%;
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        .album-modal.active .album-modal-content {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .album-modal-image {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 20px;
+            box-shadow: 0 8px 24px #000;
+            transition: all 0.3s ease;
+        }
+
+        .album-modal-close {
+            position: absolute;
+            top: -15px;
+            right: -15px;
+            width: 36px;
+            height: 36px;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 10px #000;
+            z-index: 1010;
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: scale(0.8) rotate(-90deg);
+        }
+
+        .album-modal.active .album-modal-close {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+            transition-delay: 0.2s;
+        }
+
+        .album-modal-close:hover {
+            background-color: var(--accent-color);
+            color: white;
+            transform: scale(1.1) rotate(90deg);
+        }
+
+        .album-modal.closing {
+            opacity: 0;
+        }
+
+        .album-modal.closing .album-modal-content {
+            transform: scale(0.9) translateY(20px);
+            opacity: 0;
+        }
+
+        .album-modal.closing .album-modal-close {
+            transform: scale(0.8) rotate(90deg);
+            opacity: 0;
+        }
+
+        /* Responsive-Anpassungen für Album-Cover */
+        @media (max-width: 768px) {
+            .album-cover {
+                max-width: 200px;
+                max-height: 200px;
+            }
+            
+            .album-modal-close {
+                top: -12px;
+                right: -12px;
+                width: 32px;
+                height: 32px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .album-cover {
+                max-width: 160px;
+                max-height: 160px;
+            }
+            
+            .album-modal-close {
+                top: -10px;
+                right: -10px;
+                width: 28px;
+                height: 28px;
+            }
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            min-width: 32px;
+            background: #666;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            color: white;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .message-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .message-time {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            margin-top: 0.4rem;
+            text-align: right;
+            opacity: 0.8;
+        }
+
+        .status {
+            padding: 0.8rem;
+            font-size: 0.9rem;
+            color: var(--text-light);
+            text-align: center;
+            background-color: var(--secondary-color);
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            opacity: 0.8;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.5rem 1rem;
+            background-color: var(--luna-msg-bg);
+            border-radius: 18px;
+            max-width: fit-content;
+            margin-top: 0.5rem;
+            margin-left: 40px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .typing-indicator.show {
+            opacity: 1;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--text-light);
+            border-radius: 50%;
+            animation: typingBounce 1.4s infinite;
+            opacity: 0.7;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typingBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* Spotify Player Controls */
+        .spotify-controls {
+            position: absolute;
+            bottom: calc(100% + 10px); /* Über dem Eingabefeld mit etwas Abstand */
+            left: 50%;
+            transform: translateX(-50%);
+            width: auto;
+            min-width: 300px;
+            max-width: 90%;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--box-shadow);
+            padding: 0.8rem 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            border-radius: 16px;
+            z-index: 5;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .spotify-controls.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .spotify-logo {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .spotify-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .spotify-buttons {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .spotify-button {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-color);
+        }
+
+        .spotify-button:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .spotify-button.play-pause {
+            background-color: #1DB954; /* Spotify-Grün */
+            color: white;
+            width: 42px;
+            height: 42px;
+        }
+
+
+
+        .spotify-track-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .spotify-track-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-color);
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+
+        .spotify-artist-name {
+            font-size: 0.8rem;
+            color: var(--text-light);
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+
+        .input-container {
+            padding: 1rem 1.5rem;
+            background-color: transparent;
+            border-top: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+            backdrop-filter: none;
+            margin-top: auto;
+        }
+        
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+            background-color: var(--secondary-color);
+            border-radius: 24px;
+            overflow: visible;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            transition: box-shadow 0.3s ease, transform 0.1s ease;
+            min-height: 54px;
+            max-height: 54px;
+            border: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            padding-right: 0.5rem;
+        }
+
+        .input-wrapper:focus-within {
+            border: 2px solid #666;
+        }
+
+        .input-wrapper {
+            --neon-opacity: 1;
+        }
+        
+        .input-wrapper.neon-active::after {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            border-radius: 26px;
+            background: conic-gradient(from 0deg, 
+                #00ff41 0deg, #39ff14 90deg, #8a2be2 180deg, #9d00ff 270deg, #00ff41 360deg);
+            z-index: -1;
+            animation: neon-flow 4s linear infinite;
+            box-shadow: 0 0 30px rgba(0, 255, 65, calc(0.8 * var(--neon-opacity))), 
+                        0 0 60px rgba(138, 43, 226, calc(0.6 * var(--neon-opacity)));
+            opacity: var(--neon-opacity);
+        }
+
+
+
+        #message-input {
+            flex: 1;
+            padding: 0.9rem 1.2rem;
+            border: none;
+            font-size: 1rem;
+            outline: none;
+            background-color: transparent;
+            color: var(--text-color);
+            resize: none;
+            overflow: hidden;
+            height: 36px;
+            line-height: 1.5;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            padding-top: 0.5rem;
+            padding-bottom: 1.3rem;
+        }
+
+        .input-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        
+        #mic-button, #send-button {
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: var(--transition);
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        
+        #spotify-toggle-button {
+            background-color: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            transition: transform 0.2s ease;
+        }
+        
+        .spotify-logo-img {
+            width: 32px;
+            height: 32px;
+            transition: transform 0.2s ease;
+            background-color: transparent; /* Ensure transparency */
+        }
+        
+        #spotify-toggle-button:hover {
+            transform: scale(1.05);
+        }
+        
+
+        
+        #mic-button {
+            background-color: var(--secondary-color);
+            color: var(--primary-color);
+        }
+        
+        #mic-button.recording {
+            background-color: var(--accent-color);
+            color: white;
+        }
+        
+        #send-button {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+
+
+        footer {
+            text-align: center;
+            padding: 1rem;
+            color: var(--text-light);
+            font-size: 0.9rem;
+            position: fixed;
+            bottom: -60px;
+            left: 0;
+            right: 0;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border);
+            transition: bottom 0.3s ease;
+            z-index: 1000;
+        }
+
+        footer.visible {
+            bottom: 0;
+        }
+
+        /* Responsive styles */
+        @media (max-width: 768px) {
+            header {
+                padding: 0.8rem 1rem;
+            }
+            
+            .chat-messages {
+                padding: 1.2rem;
+                gap: 1.2rem;
+            }
+            
+            .message {
+                max-width: 90%;
+            }
+            
+            /* Widget-Nachrichten auf Tablet nutzen fast die volle Breite */
+            .message:has(.weather-widget-container),
+            .message:has(.settings-widget-container),
+            .message:has(.reminders-widget-container),
+            .message:has(.timers-widget-container),
+            .message.has-widget {
+                max-width: 96%;
+            }
+            
+            .luna-message:has(.weather-widget-container),
+            .luna-message:has(.settings-widget-container),
+            .luna-message:has(.reminders-widget-container),
+            .luna-message:has(.timers-widget-container),
+            .luna-message.has-widget {
+                max-width: 98%;
+            }
+            
+            /* Widget-Nachrichten auf Tablet */
+            .message:has(.weather-widget-container) .message-bubble,
+            .message:has(.settings-widget-container) .message-bubble,
+            .message:has(.reminders-widget-container) .message-bubble,
+            .message:has(.timers-widget-container) .message-bubble,
+            .message.has-widget .message-bubble {
+                height: auto;
+                min-height: auto;
+                padding: 1.2rem 1.5rem;
+            }
+            
+            /* Widget iframes auf Tablet */
+            .settings-widget-iframe,
+            .reminders-widget-iframe,
+            .timers-widget-iframe {
+                min-height: 450px;
+                height: auto;
+            }
+            
+            .message-bubble {
+                padding: 0.9rem 1rem;
+            }
+            
+            .input-container {
+                padding: 0.8rem 1rem;
+            }
+            
+            #message-input {
+                padding: 0.8rem 1rem;
+            }
+            
+            #mic-button, #send-button {
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .logo-text {
+                font-size: 1.3rem;
+            }
+            
+            .logo-icon {
+                width: 32px;
+                height: 32px;
+                font-size: 1rem;
+            }
+            
+            .assistant-avatar {
+                width: 36px;
+                height: 36px;
+            }
+            
+            .assistant-name {
+                font-size: 1rem;
+            }
+            
+            .chat-messages {
+                padding: 1rem;
+                gap: 1rem;
+            }
+            
+            .message {
+                max-width: 95%;
+            }
+            
+            /* Widget-Nachrichten auf Mobile nutzen die volle verfügbare Breite */
+            .message:has(.weather-widget-container),
+            .message:has(.settings-widget-container),
+            .message:has(.reminders-widget-container),
+            .message:has(.timers-widget-container),
+            .message.has-widget {
+                max-width: 98%;
+            }
+            
+            .luna-message:has(.weather-widget-container),
+            .luna-message:has(.settings-widget-container),
+            .luna-message:has(.reminders-widget-container),
+            .luna-message:has(.timers-widget-container),
+            .luna-message.has-widget {
+                max-width: 99%;
+            }
+            
+            /* Widget-Nachrichten auf Mobile */
+            .message:has(.weather-widget-container) .message-bubble,
+            .message:has(.settings-widget-container) .message-bubble,
+            .message:has(.reminders-widget-container) .message-bubble,
+            .message:has(.timers-widget-container) .message-bubble,
+            .message.has-widget .message-bubble {
+                height: auto;
+                min-height: auto;
+                padding: 1rem 1.2rem;
+            }
+            
+            /* Widget iframes auf Mobile */
+            .settings-widget-iframe,
+            .reminders-widget-iframe,
+            .timers-widget-iframe {
+                min-height: 400px;
+                height: auto;
+            }
+            
+            .message-bubble {
+                padding: 0.8rem 0.9rem;
+            }
+            
+            .message-avatar {
+                width: 28px;
+                height: 28px;
+                min-width: 28px;
+                font-size: 0.8rem;
+            }
+            
+            #mic-button, #send-button {
+                width: 36px;
+                height: 36px;
+                font-size: 1rem;
+            }
+            
+            .chat-header {
+                padding: 0.7rem 1rem;
+            }
+
+            .spotify-controls {
+                min-width: 250px;
+                padding: 0.6rem 1rem;
+                bottom: calc(100% + 5px); /* Geringerer Abstand auf kleinen Bildschirmen */
+            }
+
+            .spotify-button {
+                width: 32px;
+                height: 32px;
+            }
+
+            .spotify-button.play-pause {
+                width: 38px;
+                height: 38px;
+            }
+
+            .spotify-logo {
+                width: 28px;
+                height: 28px;
+            }
+
+            .spotify-track-name {
+                font-size: 0.8rem;
+            }
+
+            .spotify-artist-name {
+                font-size: 0.7rem;
+            }
+        }
+
+        /* Responsive Settings Widget */
+        @media (max-width: 768px) {
+            .settings-widget-iframe {
+                max-width: 100%;
+                height: 450px;
+            }
+            
+            .reminders-widget-iframe {
+                max-width: 100%;
+                height: 450px;
+            }
+            
+            .timers-widget-iframe {
+                max-width: 100%;
+                height: 450px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .settings-widget-iframe {
+                height: 400px;
+                border-radius: 8px;
+            }
+            
+            .reminders-widget-iframe {
+                height: 400px;
+                border-radius: 8px;
+            }
+            
+            .timers-widget-iframe {
+                height: 400px;
+                border-radius: 8px;
+            }
+        }
+
+        .chat-input-container {
+            padding: 1.5rem 2rem;
+            background: transparent; /* War vorher glass-bg */
+            backdrop-filter: blur(20px);
+            border-top: none; /* Entfernt die Naht */
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: relative;
+            z-index: 1;
+            transition: var(--transition);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="header-actions">
+                <button class="menu-toggle" id="menu-toggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+            <div class="logo">
+                <div class="logo-icon">
+                    <img src="/static/lunabild.jpg" alt="Luna">
+                </div>
+                <span class="logo-text">Luna</span>
+            </div>
+            <div class="header-actions">
+                <button class="logout-button" id="logout-button">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </header>
+
+    <div class="overlay-menu" id="overlay-menu">
+        <span class="close-btn" id="close-btn">&times;</span>
+        <nav>
+            <ul>
+                <li><a href="/chat" id="chat-button">Chat</a></li>
+                <li><a href="/settings" id="settings-button">Settings</a></li>
+                <li><a href="/reminders" id="reminders-button">Reminders</a></li>
+                <li><a href="/songs" id="songs-button">Songs</a></li>
+            </ul>
+        </nav>
+    </div>
+
+        <div class="main-container">
+            <div class="chat-container">
+                <div id="chat-messages" class="chat-messages">
+                    <!-- Chat messages will be added here dynamically -->
+                    <div class="luna-message message">
+                        <div class="message-avatar">
+                            <img src="/static/lunabild.jpg" alt="Luna">
+                        </div>
+                        <div>
+                            <div class="message-bubble">
+                                Hallo! Ich bin Luna, deine persönliche Assistentin. Wie kann ich dir heute helfen?
+                            </div>
+                            <div class="message-time">Jetzt</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="typing-indicator" class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+                
+                <!-- Spotify Controls - jetzt außerhalb der Nachrichtenbox -->
+                <div class="input-container">
+                    <!-- Spotify Controls über dem Eingabefeld -->
+                    <div id="spotify-controls" class="spotify-controls hidden">
+                        <div class="spotify-logo">
+                            <img src="https://storage.googleapis.com/pr-newsroom-wp/1/2018/11/Spotify_Logo_RGB_Green.png" alt="Spotify">
+                        </div>
+                        <div class="spotify-buttons">
+                            <button id="spotify-prev" class="spotify-button" title="Vorheriger Track">
+                                <i class="fas fa-step-backward"></i>
+                            </button>
+                            <button id="spotify-play-pause" class="spotify-button play-pause" title="Play/Pause">
+                                <i class="fas fa-play"></i>
+                            </button>
+                            <button id="spotify-next" class="spotify-button" title="Nächster Track">
+                                <i class="fas fa-step-forward"></i>
+                            </button>
+                        </div>
+                        <div class="spotify-track-info">
+                            <div id="spotify-track-name" class="spotify-track-name">Keine Liedinfos</div>
+                            <div id="spotify-artist-name" class="spotify-artist-name">Öffne Spotify</div>
+                        </div>
+                    </div>
+                    
+                    <div class="input-wrapper">
+                        <textarea id="message-input" placeholder="Schreibe Luna..." rows="1"></textarea>
+                        <div class="input-actions">
+                            <button id="spotify-toggle-button" title="Spotify-Steuerung">
+                                <img src="/static/spotifylogo.png" alt="Spotify" class="spotify-logo-img">
+                            </button>
+                            <button id="mic-button" title="Spracherkennung">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <button id="send-button" title="Nachricht senden">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+
+            </div>
+        </div>
+
+        <footer>
+            <p>Luna Assistant &copy; 2025</p>
+        </footer>
+
+    </div> <!-- Ende .app-container -->
+    
+    <!-- Album-Cover-Modal -->
+    <div id="album-modal" class="album-modal">
+        <div class="album-modal-content">
+            <img id="album-modal-image" class="album-modal-image" src="" alt="Album Cover">
+            <span class="album-modal-close">&times;</span>
+        </div>
+    </div>
+    <script>
+        // Skript für das Overlay-Menü
+        const menuToggle = document.getElementById('menu-toggle');
+        const closeBtn = document.getElementById('close-btn');
+        const overlayMenu = document.getElementById('overlay-menu');
+
+        menuToggle.addEventListener('click', () => {
+            overlayMenu.classList.add('active');
+        });
+
+        closeBtn.addEventListener('click', () => {
+            overlayMenu.classList.remove('active');
+        });
+
+        // Optional: Schließen bei Klick außerhalb des Menüs
+        overlayMenu.addEventListener('click', (e) => {
+            if (e.target === overlayMenu) {
+                overlayMenu.classList.remove('active');
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM-Elemente
+            const chatMessages = document.getElementById('chat-messages');
+            const messageInput = document.getElementById('message-input');
+            const sendButton = document.getElementById('send-button');
+            const micButton = document.getElementById('mic-button');
+            const spotifyToggleButton = document.getElementById('spotify-toggle-button');
+            const logoutButton = document.getElementById('logout-button');
+            const settingsButton = document.getElementById('settings-button');
+            const remindersButton = document.getElementById('reminders-button');
+            const songsButton = document.getElementById('songs-button');
+            const typingIndicator = document.getElementById('typing-indicator');
+            const albumModal = document.getElementById('album-modal');
+            const albumModalImage = document.getElementById('album-modal-image');
+            const albumModalClose = document.querySelector('.album-modal-close');
+            const spotifyControls = document.getElementById('spotify-controls');
+            const spotifyPlayPause = document.getElementById('spotify-play-pause');
+            const spotifyNext = document.getElementById('spotify-next');
+            const spotifyPrev = document.getElementById('spotify-prev');
+            const spotifyTrackName = document.getElementById('spotify-track-name');
+            const spotifyArtistName = document.getElementById('spotify-artist-name');
+            const inputWrapper = document.querySelector('.input-wrapper');
+            
+            // Neon-Glow beim Fokussieren der Textbox
+            messageInput.addEventListener('focus', function() {
+                // Fade-Out Animation stoppen falls aktiv
+                if (fadeOutTimer) {
+                    clearTimeout(fadeOutTimer);
+                    fadeOutTimer = null;
+                }
+                // Opacity zurücksetzen und Neon-Glow-Klasse sofort hinzufügen
+                inputWrapper.style.setProperty('--neon-opacity', 1);
+                inputWrapper.classList.add('neon-active');
+            });
+            
+            // Neon-Glow beim Verlassen des Focus mit Fade-Out entfernen
+            messageInput.addEventListener('blur', function() {
+                startFadeOut();
+            });
+            
+            // Fokus entfernen wenn Tastatur einfährt (Viewport-Änderung)
+            let initialViewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+            let fadeOutTimer = null;
+            
+            function handleViewportChange() {
+                const currentHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                
+                // Wenn Viewport wieder zur ursprünglichen Größe zurückkehrt (Tastatur ist weg)
+                if (currentHeight >= initialViewportHeight * 0.95) {
+                    if (document.activeElement === messageInput) {
+                        // 1 Sekunde Delay bevor Fokus entfernt wird
+                        setTimeout(() => {
+                            messageInput.blur();
+                        }, 1000);
+                    }
+                }
+            }
+            
+            // Smooth Fade-Out Animation für Hintergrundbeleuchtung
+            function startFadeOut() {
+                if (fadeOutTimer) clearTimeout(fadeOutTimer);
+                
+                let step = 0;
+                const totalSteps = 20;
+                const stepDuration = 100; // 2000ms / 20 steps = 100ms pro Step
+                
+                function fadeStep() {
+                    step++;
+                    const opacity = Math.max(0, 1 - (step / totalSteps));
+                    inputWrapper.style.setProperty('--neon-opacity', opacity);
+                    
+                    if (step < totalSteps) {
+                        fadeOutTimer = setTimeout(fadeStep, stepDuration);
+                    } else {
+                        inputWrapper.classList.remove('neon-active');
+                        inputWrapper.style.removeProperty('--neon-opacity');
+                    }
+                }
+                
+                fadeOutTimer = setTimeout(fadeStep, stepDuration);
+            }
+            
+            // Event Listener für Viewport-Änderungen
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', handleViewportChange);
+            } else {
+                window.addEventListener('resize', handleViewportChange);
+            }
+            
+            // Ursprüngliche Höhe der Textbox speichern für die Auto-Resize-Funktion
+            const originalInputHeight = 54;
+            
+            // Event-Listener für den Senden-Button
+            sendButton.addEventListener('click', function() {
+                sendMessage();
+            });
+            
+            // Event-Listener für die Enter-Taste (ohne Shift+Enter für Zeilenumbruch)
+            messageInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            let recognition;
+            let isRecording = false;
+            
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                // Web Speech API ist verfügbar
+                recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+                recognition.lang = 'de-DE';
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    messageInput.value = transcript;
+                    messageInput.dispatchEvent(new Event('input'));
+                    // Automatisch senden nach Erkennung
+                    sendMessage();
+                };
+                
+                recognition.onerror = function(event) {
+                    console.error('Spracherkennungsfehler:', event.error);
+                    isRecording = false;
+                    micButton.classList.remove('recording');
+                };
+                
+                recognition.onend = function() {
+                    isRecording = false;
+                    micButton.classList.remove('recording');
+                };
+                
+                // Event-Listener für den Mikrofon-Button
+                micButton.addEventListener('click', function() {
+                    if (isRecording) {
+                        recognition.stop();
+                    } else {
+                        recognition.start();
+                        isRecording = true;
+                        micButton.classList.add('recording');
+                    }
+                });
+            } else {
+                // Deaktiviere den Mikrofon-Button, wenn Web Speech API nicht verfügbar ist
+                micButton.disabled = true;
+                micButton.title = 'Spracherkennung nicht verfügbar';
+                micButton.style.opacity = '0.5';
+                micButton.style.cursor = 'not-allowed';
+            }
+            
+            // Spotify-Steuerung Status
+            let isPlaying = false;
+            
+            // Event-Handler für das Modal
+            if (albumModalClose) {
+                albumModalClose.addEventListener('click', function() {
+                    closeAlbumModal();
+                });
+            }
+            
+            // Schließen des Modals durch Klick auf den Hintergrund
+            if (albumModal) {
+                albumModal.addEventListener('click', function(e) {
+                    if (e.target === albumModal) {
+                        closeAlbumModal();
+                    }
+                });
+            }
+            
+            // Ereignisabfänger für Escape-Taste
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && albumModal.classList.contains('active')) {
+                    closeAlbumModal();
+                }
+            });
+
+            // Funktionen zum Öffnen und Schließen des Album-Cover-Modals
+            function openAlbumModal(imageUrl) {
+                albumModalImage.src = imageUrl;
+                albumModal.classList.add('active');
+                document.body.style.overflow = 'hidden'; // Verhindere Scrolling im Hintergrund
+            }
+            
+            function closeAlbumModal() {
+                albumModal.classList.add('closing');
+                
+                // Warte auf das Ende der Animation, bevor die active-Klasse entfernt wird
+                setTimeout(function() {
+                    albumModal.classList.remove('active');
+                    albumModal.classList.remove('closing');
+                    document.body.style.overflow = 'auto'; // Erlaube Scrolling wieder
+                }, 400); // Zeit muss mit der CSS-Transition-Dauer übereinstimmen
+            }
+            
+            // Event-Delegation für Album-Cover-Klicks
+            document.addEventListener('click', function(e) {
+                if (e.target && e.target.classList.contains('album-cover')) {
+                    openAlbumModal(e.target.src);
+                }
+            });
+            
+            // Event-Listener für den Senden-Button
+            if (sendButton) {
+                sendButton.addEventListener('click', function() {
+                    console.log('Send button clicked');
+                    sendMessage();
+                });
+            } else {
+                console.error('Send button not found!');
+            }
+            
+            // Überprüfe den Anmeldestatus
+            checkLoginStatus();
+            
+            // Event-Listener für die Navigations-Buttons
+            if (songsButton) {
+                songsButton.addEventListener('click', function() {
+                    window.location.href = '/songs';
+                });
+            }
+            
+            if (remindersButton) {
+                remindersButton.addEventListener('click', function() {
+                    window.location.href = '/reminders';
+                });
+            }
+            
+            if (settingsButton) {
+                settingsButton.addEventListener('click', function() {
+                    window.location.href = '/settings';
+                });
+            }
+            
+            // Event-Listener für den Logout-Button
+            if (logoutButton) {
+                logoutButton.addEventListener('click', function() {
+                    window.location.href = '/logout';
+                });
+            }
+            
+            // Spotify-Steuerung Event-Listener
+            spotifyPlayPause.addEventListener('click', function() {
+                isPlaying = !isPlaying;
+                if (isPlaying) {
+                    spotifyPlayPause.innerHTML = '<i class="fas fa-pause"></i>';
+                    // Hier API-Aufruf für Play
+                    fetch('/spotify/play', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.track_info) {
+                            updateTrackInfo(data.track_info.name, data.track_info.artist);
+                        }
+                    })
+                    .catch(error => console.error('Fehler beim Abspielen:', error));
+                } else {
+                    spotifyPlayPause.innerHTML = '<i class="fas fa-play"></i>';
+                    // Hier API-Aufruf für Pause
+                    fetch('/spotify/pause', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    })
+                    .catch(error => console.error('Fehler beim Pausieren:', error));
+                }
+            });
+            
+            spotifyNext.addEventListener('click', function() {
+                // Hier API-Aufruf für Next
+                fetch('/spotify/next', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.track_info) {
+                        updateTrackInfo(data.track_info.name, data.track_info.artist);
+                        if (!isPlaying) {
+                            isPlaying = true;
+                            spotifyPlayPause.innerHTML = '<i class="fas fa-pause"></i>';
+                        }
+                    }
+                })
+                .catch(error => console.error('Fehler beim Nächsten Track:', error));
+            });
+            
+            spotifyPrev.addEventListener('click', function() {
+                // Hier API-Aufruf für Previous
+                fetch('/spotify/previous', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.track_info) {
+                        updateTrackInfo(data.track_info.name, data.track_info.artist);
+                        if (!isPlaying) {
+                            isPlaying = true;
+                            spotifyPlayPause.innerHTML = '<i class="fas fa-pause"></i>';
+                        }
+                    }
+                })
+                .catch(error => console.error('Fehler beim Vorherigen Track:', error));
+            });
+            
+            // Funktion zum Aktualisieren der Track-Informationen
+            function updateTrackInfo(trackName, artistName) {
+                spotifyTrackName.textContent = trackName || 'Unbekannter Track';
+                spotifyArtistName.textContent = artistName || 'Unbekannter Künstler';
+            }
+            
+            // Spotify-Status beim Laden prüfen
+            fetch('/spotify/status')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (data.is_playing) {
+                            isPlaying = true;
+                            spotifyPlayPause.innerHTML = '<i class="fas fa-pause"></i>';
+                        }
+                        if (data.track_info) {
+                            updateTrackInfo(data.track_info.name, data.track_info.artist);
+                        }
+                    }
+                })
+                .catch(error => console.error('Fehler beim Abrufen des Spotify-Status:', error));
+            
+            // Event-Listener für den Logout-Button
+            logoutButton.addEventListener('click', function() {
+                window.location.href = '/logout';
+            });
+            
+            // Event-Listener für den Einstellungs-Button
+            settingsButton.addEventListener('click', function() {
+                window.location.href = '/settings';
+            });
+            
+            // Event-Listener für den Erinnerungs-Button
+            remindersButton.addEventListener('click', function() {
+                window.location.href = '/reminders';
+            });
+            
+            // Scrollen zum Ende des Chats
+            function scrollToBottom() {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+     
+            // Footer-Sichtbarkeit basierend auf Scroll-Position - OPTIMIERT mit Throttling
+            const footer = document.querySelector('footer');
+            let scrollTimeout;
+            
+            chatMessages.addEventListener('scroll', function() {
+                // Throttle scroll events für bessere Performance
+                if (scrollTimeout) {
+                    clearTimeout(scrollTimeout);
+                }
+                
+                scrollTimeout = setTimeout(() => {
+                    const isAtBottom = this.scrollTop + this.clientHeight >= this.scrollHeight - 10;
+                    if (isAtBottom) {
+                        footer.classList.add('visible');
+                    } else {
+                        footer.classList.remove('visible');
+                    }
+                }, 100); // 100ms Throttling
+            }, { passive: true }); // Passive Event Listener für bessere Performance
+            
+            // Initial zum Ende scrollen
+            scrollToBottom();
+            
+            // Funktion zum Überprüfen des Anmeldestatus
+            function checkLoginStatus() {
+                fetch('/check_session')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.logged_in) {
+                            window.location.href = '/login';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Fehler beim Überprüfen des Anmeldestatus:', error);
+                    });
+            }
+            
+            // Funktion zum Hinzufügen einer Nachricht zur Chat-Anzeige
+            function addMessage(text, sender, albumCoverUrl = null, spotifyUrl = null, trackName = null, artistName = null, weatherWidget = null, settingsWidget = false, remindersWidget = false, timersWidget = false) {
+                // OPTIMIERT - DocumentFragment für bessere Performance
+                const fragment = document.createDocumentFragment();
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `${sender}-message message`;
+                
+                // Optimierte Zeit-Berechnung
+                const now = new Date();
+                const time = now.getHours().toString().padStart(2, '0') + ':' + 
+                            now.getMinutes().toString().padStart(2, '0');
+                
+                if (sender === 'luna') {
+                    // Array für bessere String-Performance
+                    const contentParts = [text];
+                    
+                    // Album-Cover und Spotify-Link optimiert
+                    if (albumCoverUrl) {
+                        const songInfo = trackName && artistName 
+                            ? `${trackName} - ${artistName}`
+                            : "Auf Spotify öffnen";
+                        
+                        contentParts.push(
+                            `<div class="album-cover-container">`,
+                            `<img src="${albumCoverUrl}" alt="Album Cover" class="album-cover">`
+                        );
+                        
+                        if (spotifyUrl) {
+                            contentParts.push(
+                                `<a href="${spotifyUrl}" target="_blank" class="spotify-link">`,
+                                `<i class="fab fa-spotify"></i> ${songInfo}`,
+                                `</a>`
+                            );
+                            
+                            // Track-Info Update optimiert
+                            if (trackName || artistName) {
+                                updateTrackInfo(trackName || 'Unbekannter Track', artistName || 'Unbekannter Künstler');
+                            }
+                        }
+                        
+                        contentParts.push(`</div>`);
+                    }
+                    
+                    // Wetter-Widget optimiert
+                    if (weatherWidget) {
+                        const iconUrl = `https://openweathermap.org/img/wn/${weatherWidget.icon}@2x.png`;
+                        
+                        contentParts.push(
+                            `<div class="weather-widget-container">`,
+                            `<div class="weather-widget">`,
+                            `<div class="weather-city">${weatherWidget.city}</div>`,
+                            `<div class="weather-main">`,
+                            `<img src="${iconUrl}" alt="${weatherWidget.description}" class="weather-icon">`,
+                            `<div class="weather-temp">${Math.round(weatherWidget.temperature)}°C</div>`,
+                            `</div>`,
+                            `<div class="weather-description">${weatherWidget.description}</div>`,
+                            `<div class="weather-details">`,
+                            `<div class="weather-detail">`,
+                            `<div class="weather-detail-label">Gefühlt</div>`,
+                            `<div class="weather-detail-value">${Math.round(weatherWidget.feels_like)}°C</div>`,
+                            `</div>`,
+                            `<div class="weather-detail">`,
+                            `<div class="weather-detail-label">Luftfeuchtigkeit</div>`,
+                            `<div class="weather-detail-value">${weatherWidget.humidity}%</div>`,
+                            `</div>`,
+                            `<div class="weather-detail">`,
+                            `<div class="weather-detail-label">Wind</div>`,
+                            `<div class="weather-detail-value">${weatherWidget.wind_speed} m/s</div>`,
+                            `</div>`,
+                            `<div class="weather-detail">`,
+                            `<div class="weather-detail-label">Druck</div>`,
+                            `<div class="weather-detail-value">${weatherWidget.pressure} hPa</div>`,
+                            `</div>`,
+                            `</div>`,
+                            `</div>`,
+                            `</div>`
+                        );
+                    }
+                    
+                    // Widget-Container optimiert - kombinierte Logik
+                    const widgets = [
+                        { condition: settingsWidget, src: './luna_settings_widget_new.html', class: 'settings-widget', title: 'Einstellungen' },
+                        { condition: remindersWidget, src: './luna_reminder_widget.html', class: 'reminders-widget', title: 'Erinnerungen' },
+                        { condition: timersWidget, src: './luna_timer_widget.html', class: 'timers-widget', title: 'Timer & Wecker' }
+                    ];
+                    
+                    widgets.forEach(widget => {
+                        if (widget.condition) {
+                            contentParts.push(
+                                `<div class="${widget.class}-container">`,
+                                `<iframe src="${widget.src}" class="${widget.class}-iframe" title="${widget.title}"></iframe>`,
+                                `</div>`
+                            );
+                        }
+                    });
+                    
+                    // Einmaliges innerHTML setzen
+                    const messageBubbleContent = contentParts.join('');
+                    
+                    messageDiv.innerHTML = `
+                        <div class="message-avatar">
+                            <img src="/static/lunabild.jpg" alt="Luna">
+                        </div>
+                        <div>
+                            <div class="message-bubble">${messageBubbleContent}</div>
+                            <div class="message-time">${time}</div>
+                        </div>
+                    `;
+                } else {
+                    messageDiv.innerHTML = `
+                        <div class="message-bubble">${text}</div>
+                        <div class="message-time">${time}</div>
+                    `;
+                }
+                
+                fragment.appendChild(messageDiv);
+                
+                // RequestAnimationFrame für smooth DOM updates
+                requestAnimationFrame(() => {
+                    chatMessages.appendChild(fragment);
+                    
+                    // Context-Menu-Funktionalität zu neuen Luna-Nachrichten hinzufügen
+                    if (sender === 'luna') {
+                        addContextMenuToLunaMessage(messageDiv);
+                    }
+                    
+                    scrollToBottom();
+                    // messageInput.focus(); // Entfernt - Fokus soll manuell gesetzt werden
+                });
+            }
+            
+            // Funktion zum Senden einer Nachricht - OPTIMIERT
+            let isProcessingMessage = false; // Verhindert mehrfache gleichzeitige Anfragen
+            
+            function sendMessage() {
+                const messageText = messageInput.value.trim();
+                
+                if (!messageText || isProcessingMessage) {
+                    return;
+                }
+                
+                isProcessingMessage = true;
+                
+                // Nachricht zur Chat-Anzeige hinzufügen
+                addMessage(messageText, 'user');
+                
+                // Eingabefeld leeren und Größe zurücksetzen - optimiert
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                messageInput.parentElement.style.minHeight = originalInputHeight + 'px';
+                messageInput.style.overflowY = 'hidden';
+                
+                // Tastatur auf Mobilgeräten einfahren - mit Verzögerung
+                setTimeout(() => {
+                    messageInput.blur();
+                    // Fokus komplett entfernen
+                    document.activeElement.blur();
+                }, 100);
+                
+                // Zeige Tipp-Indikator
+                typingIndicator.classList.add('show');
+                
+                // Anfrage an den Server senden mit Timeout
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s Timeout
+                
+                fetch('/verarbeiteweb/' + encodeURIComponent(messageText), {
+                    method: 'GET',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    signal: controller.signal
+                })
+                .then(response => {
+                    clearTimeout(timeoutId);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // Verstecke Tipp-Indikator
+                    typingIndicator.classList.remove('show');
+                    
+                    // Optimierte Widget-Erkennung
+                    const widgets = {
+                        settings: data.open_settings || data.type === 'settings_widget' || data.action === 'open_settings_widget' || (data.response && data.response.includes('Einstellungs-Widget')),
+                        reminders: data.open_reminders || data.type === 'reminders_widget' || data.action === 'open_reminders_widget' || (data.response && data.response.includes('Erinnerungen-Widget')),
+                        timers: data.open_timers || data.type === 'timers_widget' || data.action === 'open_timers_widget' || (data.response && data.response.includes('Timer & Wecker-Widget'))
+                    };
+                    
+                    // Antwort zur Chat-Anzeige hinzufügen
+                    addMessage(
+                        data.response, 
+                        'luna', 
+                        data.album_cover, 
+                        data.spotify_url,
+                        data.track_name,
+                        data.artist_name,
+                        data.weather_widget,
+                        widgets.settings,
+                        widgets.reminders,
+                        widgets.timers
+                    );
+                })
+                .catch(error => {
+                    clearTimeout(timeoutId);
+                    console.error('Fehler beim Senden der Nachricht:', error);
+                    
+                    // Verstecke Tipp-Indikator
+                    typingIndicator.classList.remove('show');
+                    
+                    // Optimierte Fehlermeldung
+                    const errorMessage = error.name === 'AbortError' 
+                        ? 'Die Anfrage hat zu lange gedauert. Bitte versuche es erneut.' 
+                        : 'Fehler beim Senden der Nachricht. Bitte versuche es erneut.';
+                    
+                    const statusDiv = document.createElement('div');
+                    statusDiv.className = 'status';
+                    statusDiv.textContent = errorMessage;
+                    chatMessages.appendChild(statusDiv);
+                    
+                    scrollToBottom();
+                })
+                .finally(() => {
+                    isProcessingMessage = false;
+                });
+            }
+            
+            // Funktion zum automatischen Anpassen der iframe-Höhe an den Inhalt - OPTIMIERT
+            function autoResizeIframe(iframe) {
+                try {
+                    iframe.onload = function() {
+                        try {
+                            // Reduzierte Wartezeit für schnellere Reaktion
+                            setTimeout(() => {
+                                const iframeDocument = iframe.contentDocument || iframe.contentWindow.document;
+                                const body = iframeDocument.body;
+                                const html = iframeDocument.documentElement;
+                                
+                                // Ermittle die tatsächliche Höhe des Inhalts - optimiert
+                                const height = Math.max(
+                                    body.scrollHeight,
+                                    body.offsetHeight,
+                                    html.scrollHeight
+                                );
+                                
+                                // Setze die iframe-Höhe nur wenn sie sich geändert hat
+                                const newHeight = Math.max(height, 400) + 'px';
+                                if (iframe.style.height !== newHeight) {
+                                    iframe.style.height = newHeight;
+                                }
+                                
+                                // Markiere die Nachricht als Widget-Nachricht für CSS-Styling
+                                const messageElement = iframe.closest('.message');
+                                if (messageElement && !messageElement.classList.contains('has-widget')) {
+                                    messageElement.classList.add('has-widget');
+                                }
+                                
+                                console.log('Iframe height adjusted to:', newHeight);
+                            }, 200); // Reduziert von 500ms auf 200ms
+                        } catch (error) {
+                            console.log('Iframe content not accessible (cross-origin):', error);
+                            // Fallback: Verwende eine Standardhöhe
+                            iframe.style.height = '500px';
+                        }
+                    };
+                } catch (error) {
+                    console.error('Error setting up iframe auto-resize:', error);
+                }
+            }
+            
+            // Überwache neue iframes im Chat - OPTIMIERT mit Debouncing
+            function observeNewIframes() {
+                let debounceTimeout;
+                
+                const observer = new MutationObserver(function(mutations) {
+                    // Debounce für bessere Performance bei vielen Änderungen
+                    if (debounceTimeout) {
+                        clearTimeout(debounceTimeout);
+                    }
+                    
+                    debounceTimeout = setTimeout(() => {
+                        mutations.forEach(function(mutation) {
+                            mutation.addedNodes.forEach(function(node) {
+                                if (node.nodeType === 1) { // Element node
+                                    // Finde alle iframes in den neu hinzugefügten Elementen
+                                    const iframes = node.querySelectorAll ? node.querySelectorAll('iframe') : [];
+                                    iframes.forEach(autoResizeIframe);
+                                    
+                                    // Prüfe, ob das Element selbst ein iframe ist
+                                    if (node.tagName === 'IFRAME') {
+                                        autoResizeIframe(node);
+                                    }
+                                }
+                            });
+                        });
+                    }, 50); // 50ms Debounce
+                });
+                
+                observer.observe(chatMessages, {
+                    childList: true,
+                    subtree: true
+                });
+            }
+            
+            // Starte die iframe-Überwachung
+            observeNewIframes();
+            
+            // Spotify Auto-Update für Mini Control Panel - OPTIMIERT
+            let spotifyUpdateInterval = null;
+            let lastSpotifyUpdate = 0;
+            const SPOTIFY_UPDATE_COOLDOWN = 2000; // 2 Sekunden Cooldown
+            
+            // Funktion zum Aktualisieren des Spotify Status für das Mini Panel - OPTIMIERT
+            async function updateMiniSpotifyStatus() {
+                // Nur aktualisieren, wenn das Panel sichtbar ist
+                if (!spotifyControls.classList.contains('visible')) {
+                    return;
+                }
+                
+                // Cooldown check - verhindert zu häufige Updates
+                const now = Date.now();
+                if (now - lastSpotifyUpdate < SPOTIFY_UPDATE_COOLDOWN) {
+                    return;
+                }
+                lastSpotifyUpdate = now;
+                
+                try {
+                    const response = await fetch('/spotify/status');
+                    
+                    if (!response.ok) {
+                        if (response.status === 401) {
+                            console.warn('Spotify nicht authentifiziert');
+                            return;
+                        }
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        // Aktualisiere Play/Pause Button nur wenn sich Status geändert hat
+                        const newPlayingState = data.is_playing;
+                        if (newPlayingState !== isPlaying) {
+                            isPlaying = newPlayingState;
+                            spotifyPlayPause.innerHTML = isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+                        }
+                        
+                        // Aktualisiere Track Informationen nur wenn sich Track geändert hat
+                        if (data.track_info) {
+                            const currentTrack = spotifyTrackName.textContent;
+                            if (currentTrack !== data.track_info.name) {
+                                updateTrackInfo(data.track_info.name, data.track_info.artist);
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('Fehler beim Aktualisieren des Mini Spotify-Status:', error);
+                }
+            }
+            
+            // Modifiziere den Spotify Toggle Button für Auto-Update - OPTIMIERT
+            const originalToggleListener = spotifyToggleButton.onclick;
+            spotifyToggleButton.addEventListener('click', function() {
+                // Toggle der Sichtbarkeit des Spotify-Panels
+                spotifyControls.classList.toggle('visible');
+                
+                if (spotifyControls.classList.contains('visible')) {
+                    // Panel ist jetzt sichtbar - starte Auto-Update
+                    updateMiniSpotifyStatus(); // Sofortige Aktualisierung
+                    spotifyUpdateInterval = setInterval(updateMiniSpotifyStatus, 5000); // Alle 5 Sekunden (weniger häufig)
+                } else {
+                    // Panel ist nicht mehr sichtbar - stoppe Auto-Update
+                    if (spotifyUpdateInterval) {
+                        clearInterval(spotifyUpdateInterval);
+                        spotifyUpdateInterval = null;
+                    }
+                }
+            });
+
+            // ===== CONTEXT MENU FUNCTIONALITY =====
+            let longPressTimer = null;
+            let longPressActive = false;
+            let currentContextMenu = null;
+
+            // Funktion zum Erstellen eines Context-Menüs
+            function createContextMenu(messageElement, userMessage, lunaMessage) {
+                // Entferne existierende Context-Menüs
+                removeExistingContextMenus();
+
+                const contextMenu = document.createElement('div');
+                contextMenu.className = 'context-menu';
+                contextMenu.innerHTML = `
+                    <div class="context-menu-item" data-action="send-to-telegram">
+                        <i class="fab fa-telegram"></i>
+                        <span>Send to Telegram</span>
+                    </div>
+                `;
+
+                // Füge das Menü zum Nachrichten-Container hinzu, nicht zur Bubble
+                messageElement.appendChild(contextMenu);
+                currentContextMenu = contextMenu;
+
+                // Event Listener für Menu-Items
+                const sendToTelegram = contextMenu.querySelector('[data-action="send-to-telegram"]');
+                sendToTelegram.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    sendMessageToTelegram(userMessage, lunaMessage);
+                    removeExistingContextMenus();
+                });
+
+                // Verhindere dass Klicks auf das Menü es schließen
+                contextMenu.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                });
+
+                // Position anpassen wenn nötig
+                setTimeout(() => {
+                    const rect = contextMenu.getBoundingClientRect();
+                    const viewportHeight = window.innerHeight;
+                    
+                    if (rect.bottom > viewportHeight) {
+                        contextMenu.style.top = 'auto';
+                        contextMenu.style.bottom = '100%';
+                    }
+                }, 10);
+
+                // Menu aktivieren
+                setTimeout(() => contextMenu.classList.add('active'), 10);
+
+                return contextMenu;
+            }
+
+            // Funktion zum Entfernen aller Context-Menüs
+            function removeExistingContextMenus() {
+                const existingMenus = document.querySelectorAll('.context-menu');
+                existingMenus.forEach(menu => {
+                    menu.classList.remove('active');
+                    setTimeout(() => menu.remove(), 200);
+                });
+                currentContextMenu = null;
+            }
+
+            // Funktion zum Senden an Telegram
+            async function sendMessageToTelegram(userMessage, lunaMessage) {
+                try {
+                    // Sende Frage und Antwort an die neue Telegram API-Route
+                    const response = await fetch('/luna/send-to-telegram', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            userMessage: userMessage,
+                            lunaMessage: lunaMessage
+                        })
+                    });
+
+                    const result = await response.json();
+
+                    if (response.ok && result.status === 'success') {
+                        // Erfolgs-Feedback
+                        showNotification(result.message || 'Nachricht wurde an Telegram gesendet!', 'success');
+                    } else {
+                        throw new Error(result.error || 'Fehler beim Senden');
+                    }
+                } catch (error) {
+                    console.error('Fehler beim Senden an Telegram:', error);
+                    showNotification('Fehler beim Senden an Telegram: ' + error.message, 'error');
+                }
+            }
+
+            // Funktion für Benachrichtigungen
+            function showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: ${type === 'success' ? '#4CAF50' : type === 'error' ? '#f44336' : '#2196F3'};
+                    color: white;
+                    padding: 12px 20px;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                    z-index: 10000;
+                    font-weight: 500;
+                    opacity: 0;
+                    transform: translateX(100%);
+                    transition: all 0.3s ease;
+                `;
+                notification.textContent = message;
+                document.body.appendChild(notification);
+
+                // Animation einblenden
+                setTimeout(() => {
+                    notification.style.opacity = '1';
+                    notification.style.transform = 'translateX(0)';
+                }, 10);
+
+                // Animation ausblenden nach 3 Sekunden
+                setTimeout(() => {
+                    notification.style.opacity = '0';
+                    notification.style.transform = 'translateX(100%)';
+                    setTimeout(() => notification.remove(), 300);
+                }, 3000);
+            }
+
+            // Funktion zum Hinzufügen von Context-Menu-Funktionalität zu Luna-Nachrichten
+            function addContextMenuToLunaMessage(messageElement) {
+                const messageBubble = messageElement.querySelector('.message-bubble');
+                if (!messageBubble) return;
+
+                // Context Button für Desktop hinzufügen - aber an messageElement anhängen
+                const contextButton = document.createElement('div');
+                contextButton.className = 'message-context-button';
+                contextButton.innerHTML = '<div class="context-dots"></div>';
+                messageElement.appendChild(contextButton);
+
+                // Progress Ring für Long Press
+                const progressRing = document.createElement('div');
+                progressRing.className = 'long-press-indicator';
+                progressRing.innerHTML = `
+                    <svg class="progress-ring" width="40" height="40">
+                        <circle class="progress-ring-circle" cx="20" cy="20" r="18"></circle>
+                    </svg>
+                `;
+                messageBubble.appendChild(progressRing);
+
+                // Nachrichten-Inhalte für Telegram extrahieren
+                function getMessageContent() {
+                    const userMessage = getPreviousUserMessage(messageElement);
+                    const lunaMessage = messageBubble.textContent.trim();
+                    return { userMessage, lunaMessage };
+                }
+
+                // Desktop: Click auf Context Button
+                contextButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const { userMessage, lunaMessage } = getMessageContent();
+                    createContextMenu(messageElement, userMessage, lunaMessage);
+                });
+
+                // Touch Events für Long Press
+                let touchStartTime = 0;
+                let touchStartX = 0;
+                let touchStartY = 0;
+                const TOUCH_THRESHOLD = 10; // Pixel-Schwellenwert für Bewegung
+
+                messageBubble.addEventListener('touchstart', (e) => {
+                    touchStartTime = Date.now();
+                    const touch = e.touches[0];
+                    touchStartX = touch.clientX;
+                    touchStartY = touch.clientY;
+                    
+                    longPressTimer = setTimeout(() => {
+                        if (!longPressActive) {
+                            longPressActive = true;
+                            messageBubble.classList.add('long-press-active');
+                            progressRing.classList.add('active');
+                            progressRing.querySelector('.progress-ring').classList.add('active');
+                            
+                            // Vibration für haptisches Feedback (falls unterstützt)
+                            if (navigator.vibrate) {
+                                navigator.vibrate(50);
+                            }
+                            
+                            setTimeout(() => {
+                                const { userMessage, lunaMessage } = getMessageContent();
+                                createContextMenu(messageElement, userMessage, lunaMessage);
+                                resetLongPress();
+                            }, 2000);
+                        }
+                    }, 10);
+                }, { passive: true });
+
+                messageBubble.addEventListener('touchmove', (e) => {
+                    const touch = e.touches[0];
+                    const deltaX = Math.abs(touch.clientX - touchStartX);
+                    const deltaY = Math.abs(touch.clientY - touchStartY);
+                    
+                    // Wenn sich der Finger zu weit bewegt hat, breche Long Press ab
+                    if (deltaX > TOUCH_THRESHOLD || deltaY > TOUCH_THRESHOLD) {
+                        resetLongPress();
+                    }
+                }, { passive: true });
+
+                messageBubble.addEventListener('touchend', () => {
+                    if (!longPressActive) {
+                        resetLongPress();
+                    }
+                }, { passive: true });
+
+                messageBubble.addEventListener('touchcancel', resetLongPress, { passive: true });
+
+                function resetLongPress() {
+                    if (longPressTimer) {
+                        clearTimeout(longPressTimer);
+                        longPressTimer = null;
+                    }
+                    longPressActive = false;
+                    messageBubble.classList.remove('long-press-active');
+                    progressRing.classList.remove('active');
+                    progressRing.querySelector('.progress-ring').classList.remove('active');
+                }
+            }
+
+            // Hilfsfunktion zum Finden der vorherigen User-Nachricht
+            function getPreviousUserMessage(lunaMessageElement) {
+                let currentElement = lunaMessageElement.previousElementSibling;
+                while (currentElement) {
+                    if (currentElement.classList.contains('user-message')) {
+                        const userBubble = currentElement.querySelector('.message-bubble');
+                        return userBubble ? userBubble.textContent.trim() : 'Unbekannte Frage';
+                    }
+                    currentElement = currentElement.previousElementSibling;
+                }
+                return 'Unbekannte Frage';
+            }
+
+            // Click außerhalb des Context-Menüs schließt es
+            document.addEventListener('click', (e) => {
+                if (currentContextMenu && 
+                    !currentContextMenu.contains(e.target) && 
+                    !e.target.closest('.message-context-button')) {
+                    removeExistingContextMenus();
+                }
+            });
+
+            // Escape-Taste schließt Context-Menü
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && currentContextMenu) {
+                    removeExistingContextMenus();
+                }
+            });
+
+            // Context-Menu-Funktionalität zu existierenden Luna-Nachrichten hinzufügen
+            function initializeExistingLunaMessages() {
+                const existingLunaMessages = document.querySelectorAll('.luna-message');
+                existingLunaMessages.forEach(addContextMenuToLunaMessage);
+            }
+
+            // Initialisiere für existierende Nachrichten
+            initializeExistingLunaMessages();
+
+            // Observer für neue Nachrichten erweitern
+            const messageObserver = new MutationObserver((mutations) => {
+                mutations.forEach((mutation) => {
+                    mutation.addedNodes.forEach((node) => {
+                        if (node.nodeType === 1) { // Element node
+                            if (node.classList && node.classList.contains('luna-message')) {
+                                addContextMenuToLunaMessage(node);
+                            }
+                            // Auch in child nodes schauen
+                            const lunaMessages = node.querySelectorAll && node.querySelectorAll('.luna-message');
+                            if (lunaMessages) {
+                                lunaMessages.forEach(addContextMenuToLunaMessage);
+                            }
+                        }
+                    });
+                });
+            });
+
+            // Observer aktivieren
+            messageObserver.observe(chatMessages, {
+                childList: true,
+                subtree: true
+            });
+            // ===== END CONTEXT MENU FUNCTIONALITY =====
+        });
+    </script>
+</body>
+</html>
