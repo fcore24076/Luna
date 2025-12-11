@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Luna - Einrichtung</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4338ca;
+            --secondary-color: #1e293b;
+            --accent-color: #ec4899;
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --text-light: #cbd5e1;
+            --chat-bg: rgba(30, 41, 59, 0.6);
+            --luna-msg-bg: rgba(51, 65, 85, 0.8);
+            --user-msg-bg: linear-gradient(135deg, #6366f1, #8b5cf6);
+            --user-msg-color: white;
+            --luna-msg-color: #f8fafc;
+            --border-radius: 20px;
+            --box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            --transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --neon-glow: 0 0 30px rgba(99, 102, 241, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+            background: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 80%, rgba(139, 92, 246, 0.2) 0%, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(135deg, transparent 0%, rgba(99, 102, 241, 0.1) 50%, transparent 100%),
+                linear-gradient(45deg, transparent 0%, rgba(236, 72, 153, 0.05) 50%, transparent 100%);
+            pointer-events: none;
+            z-index: -1;
+            animation: backgroundShift 20s ease-in-out infinite;
+        }
+
+        @keyframes backgroundShift {
+            0%, 100% { 
+                background-position: 0% 0%, 100% 100%; 
+                opacity: 0.8;
+            }
+            50% { 
+                background-position: 100% 100%, 0% 0%; 
+                opacity: 1;
+            }
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 20px;
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .logo-icon {
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: var(--neon-glow);
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+            50% { box-shadow: 0 0 40px rgba(99, 102, 241, 0.7); }
+        }
+
+        .logo-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .logo-text {
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-color), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -1px;
+        }
+
+        .setup-title {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .setup-title h2 {
+            font-size: 1.5rem;
+            color: var(--text-light);
+            font-weight: 400;
+        }
+
+        .chat-container {
+            flex: 1;
+            background: var(--chat-bg);
+            backdrop-filter: blur(20px);
+            border-radius: var(--border-radius);
+            border: 1px solid var(--glass-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--box-shadow);
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .chat-messages {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: var(--primary-color);
+            border-radius: 3px;
+        }
+
+        .message {
+            display: flex;
+            gap: 12px;
+            animation: fadeIn 0.4s ease-out;
+            max-width: 85%;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .luna-message {
+            align-self: flex-start;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .message-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .message-bubble {
+            padding: 14px 18px;
+            border-radius: 18px;
+            line-height: 1.5;
+        }
+
+        .luna-message .message-bubble {
+            background: var(--luna-msg-bg);
+            color: var(--luna-msg-color);
+            border-bottom-left-radius: 6px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .user-message .message-bubble {
+            background: var(--user-msg-bg);
+            color: var(--user-msg-color);
+            border-bottom-right-radius: 6px;
+        }
+
+        .input-area {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-field {
+            flex: 1;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 25px;
+            padding: 14px 20px;
+            color: var(--text-color);
+            font-size: 1rem;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .input-field:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+        }
+
+        .input-field::placeholder {
+            color: var(--text-light);
+            opacity: 0.6;
+        }
+
+        .send-button {
+            background: var(--user-msg-bg);
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition);
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .send-button:hover {
+            transform: scale(1.1);
+            box-shadow: var(--neon-glow);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            gap: 12px;
+            max-width: 85%;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        .typing-dots {
+            background: var(--luna-msg-bg);
+            border: 1px solid var(--glass-border);
+            padding: 14px 18px;
+            border-radius: 18px;
+            border-bottom-left-radius: 6px;
+            display: flex;
+            gap: 6px;
+        }
+
+        .typing-dots span {
+            width: 8px;
+            height: 8px;
+            background: var(--text-light);
+            border-radius: 50%;
+            animation: bounce 1.4s ease-in-out infinite;
+        }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-8px); }
+        }
+
+        /* Completion Screen */
+        .completion-screen {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .completion-screen.active {
+            display: block;
+        }
+
+        .completion-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            animation: celebratePulse 1s ease-in-out infinite;
+        }
+
+        @keyframes celebratePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .completion-screen h2 {
+            font-size: 2rem;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, var(--primary-light), var(--accent-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .completion-screen p {
+            color: var(--text-light);
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+        }
+
+        .user-summary {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--border-radius);
+            padding: 25px;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .user-summary h3 {
+            color: var(--primary-light);
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .user-summary .info-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .user-summary .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .user-summary .info-item i {
+            color: var(--primary-light);
+            width: 24px;
+        }
+
+        .user-summary .info-item span {
+            color: var(--text-color);
+        }
+
+        /* Luna Avatar für Nachrichten - als Base64 embedded */
+        .luna-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 600px) {
+            .app-container {
+                padding: 10px;
+            }
+
+            header {
+                padding: 1rem;
+            }
+
+            .logo-text {
+                font-size: 1.5rem;
+            }
+
+            .message {
+                max-width: 95%;
+            }
+
+            .chat-container {
+                max-height: 55vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <div class="luna-avatar">L</div>
+                </div>
+                <span class="logo-text">Luna</span>
+            </div>
+        </header>
+
+        <div class="setup-title">
+            <h2>✨ Lass uns kennenlernen! ✨</h2>
+        </div>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="chat-messages" id="chatMessages">
+                <!-- Messages will be added here -->
+            </div>
+
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="luna-avatar">L</div>
+                <div class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+
+            <div class="input-area" id="inputArea">
+                <input type="text" class="input-field" id="userInput" placeholder="Deine Antwort..." autocomplete="off">
+                <button class="send-button" id="sendButton">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="completion-screen" id="completionScreen">
+            <div class="completion-icon">🎉</div>
+            <h2>Perfekt!</h2>
+            <p>Ich freue mich, dich kennenzulernen!</p>
+            <div class="user-summary" id="userSummary">
+                <h3><i class="fas fa-user-circle"></i> Dein Profil</h3>
+                <!-- Summary will be added here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                id: 'name',
+                question: 'Hallo! Ich bin Luna, deine persönliche KI-Assistentin. 💜 Bevor wir loslegen, würde ich dich gerne etwas besser kennenlernen. Wie darf ich dich nennen?',
+                icon: 'fa-user',
+                label: 'Name'
+            },
+            {
+                id: 'age',
+                question: 'Freut mich sehr, {name}! 😊 Und wie alt bist du, wenn ich fragen darf?',
+                icon: 'fa-birthday-cake',
+                label: 'Alter'
+            },
+            {
+                id: 'music',
+                question: 'Cool! Sag mal, was hörst du so gerne für Musik? 🎵',
+                icon: 'fa-music',
+                label: 'Musikgeschmack'
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        const userData = {};
+
+        const chatMessages = document.getElementById('chatMessages');
+        const userInput = document.getElementById('userInput');
+        const sendButton = document.getElementById('sendButton');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const inputArea = document.getElementById('inputArea');
+        const chatContainer = document.getElementById('chatContainer');
+        const completionScreen = document.getElementById('completionScreen');
+        const userSummary = document.getElementById('userSummary');
+
+        function addMessage(text, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'luna-message'}`;
+            
+            const avatarHtml = isUser ? '' : '<div class="luna-avatar">L</div>';
+            
+            messageDiv.innerHTML = `
+                ${avatarHtml}
+                <div class="message-bubble">${text}</div>
+            `;
+            
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showTyping() {
+            typingIndicator.classList.add('active');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function hideTyping() {
+            typingIndicator.classList.remove('active');
+        }
+
+        function processQuestion(text) {
+            // Replace placeholders with user data
+            let processedText = text;
+            for (const [key, value] of Object.entries(userData)) {
+                processedText = processedText.replace(`{${key}}`, value);
+            }
+            return processedText;
+        }
+
+        function askNextQuestion() {
+            if (currentQuestionIndex < questions.length) {
+                showTyping();
+                
+                setTimeout(() => {
+                    hideTyping();
+                    const question = questions[currentQuestionIndex];
+                    const processedQuestion = processQuestion(question.question);
+                    addMessage(processedQuestion);
+                    userInput.focus();
+                }, 1000 + Math.random() * 500);
+            } else {
+                showCompletion();
+            }
+        }
+
+        function showCompletion() {
+            showTyping();
+            
+            setTimeout(() => {
+                hideTyping();
+                
+                const completionMessage = `Wunderbar, ${userData.name}! 🌟 Ich habe jetzt alles, was ich brauche. Lass uns gemeinsam durchstarten!`;
+                addMessage(completionMessage);
+                
+                setTimeout(() => {
+                    inputArea.style.display = 'none';
+                    
+                    // Build summary
+                    let summaryHtml = '<h3><i class="fas fa-user-circle"></i> Dein Profil</h3>';
+                    
+                    questions.forEach(q => {
+                        if (userData[q.id]) {
+                            summaryHtml += `
+                                <div class="info-item">
+                                    <i class="fas ${q.icon}"></i>
+                                    <span><strong>${q.label}:</strong> ${userData[q.id]}</span>
+                                </div>
+                            `;
+                        }
+                    });
+                    
+                    userSummary.innerHTML = summaryHtml;
+                    
+                    // Show browser notification
+                    showBrowserNotification();
+                    
+                    // Show completion screen
+                    setTimeout(() => {
+                        chatContainer.style.display = 'none';
+                        completionScreen.classList.add('active');
+                    }, 1500);
+                    
+                }, 2000);
+            }, 1000);
+        }
+
+        function showBrowserNotification() {
+            // Request permission if not granted
+            if (!("Notification" in window)) {
+                console.log("Browser unterstützt keine Notifications");
+                return;
+            }
+
+            if (Notification.permission === "granted") {
+                createNotification();
+            } else if (Notification.permission !== "denied") {
+                Notification.requestPermission().then(permission => {
+                    if (permission === "granted") {
+                        createNotification();
+                    }
+                });
+            }
+        }
+
+        function createNotification() {
+            const notification = new Notification("Luna - Einrichtung abgeschlossen! 🎉", {
+                body: `Willkommen, ${userData.name}! Luna ist jetzt bereit für dich.`,
+                icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%236366f1'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>L</text></svg>",
+                badge: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%236366f1'/></svg>",
+                tag: "luna-setup-complete",
+                requireInteraction: false
+            });
+
+            notification.onclick = function() {
+                window.focus();
+                notification.close();
+            };
+
+            // Auto-close after 5 seconds
+            setTimeout(() => notification.close(), 5000);
+        }
+
+        function handleUserInput() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // Save the answer
+            const currentQuestion = questions[currentQuestionIndex];
+            userData[currentQuestion.id] = text;
+
+            // Show user message
+            addMessage(text, true);
+            userInput.value = '';
+
+            // Move to next question
+            currentQuestionIndex++;
+
+            // Small delay before next question
+            setTimeout(() => {
+                askNextQuestion();
+            }, 500);
+        }
+
+        // Event Listeners
+        sendButton.addEventListener('click', handleUserInput);
+
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleUserInput();
+            }
+        });
+
+        // Request notification permission on page load
+        if ("Notification" in window && Notification.permission === "default") {
+            // We'll ask when setup is complete to avoid annoying the user immediately
+        }
+
+        // Start the conversation
+        setTimeout(() => {
+            askNextQuestion();
+        }, 500);
+    </script>
+</body>
+</html>

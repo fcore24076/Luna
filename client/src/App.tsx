@@ -5,13 +5,17 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import ComingSoon from "@/pages/coming-soon";
+import Setup from "@/pages/setup";
+import Settings from "@/pages/settings";
+import WhatsNew from "@/pages/whats-new";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/coming-soon" component={ComingSoon} />
+      <Route path="/setup" component={Setup} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/whats-new" component={WhatsNew} />
       <Route component={NotFound} />
     </Switch>
   );

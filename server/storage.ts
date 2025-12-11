@@ -1,4 +1,4 @@
-import { users, chatMessages, type User, type UpsertUser, type ChatMessage, type InsertChatMessage } from "@shared/schema";
+import { users, chatMessages, userPreferences, type User, type UpsertUser, type ChatMessage, type InsertChatMessage, type UserPreferences, type InsertUserPreferences } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc } from "drizzle-orm";
 
@@ -8,6 +8,8 @@ export interface IStorage {
   getChatMessages(userId: string, limit?: number): Promise<ChatMessage[]>;
   addChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
   clearChatHistory(userId: string): Promise<void>;
+  getUserPreferences(userId: string): Promise<UserPreferences | undefined>;
+  upsertUserPreferences(prefs: InsertUserPreferences): Promise<UserPreferences>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -51,6 +53,26 @@ export class DatabaseStorage implements IStorage {
 
   async clearChatHistory(userId: string): Promise<void> {
     await db.delete(chatMessages).where(eq(chatMessages.userId, userId));
+  }
+
+  async getUserPreferences(userId: string): Promise<UserPreferences | undefined> {
+    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId));
+    return prefs;
+  }
+
+  async upsertUserPreferences(prefs: InsertUserPreferences): Promise<UserPreferences> {
+    const [result] = await db
+      .insert(userPreferences)
+      .values(prefs)
+      .onConflictDoUpdate({
+        target: userPreferences.userId,
+        set: {
+          ...prefs,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
   }
 }
 

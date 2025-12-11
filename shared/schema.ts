@@ -42,9 +42,23 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [index("IDX_chat_user").on(table.userId)]);
 
+// User preferences for onboarding data
+export const userPreferences = pgTable("user_preferences", {
+  userId: varchar("user_id").primaryKey(),
+  nickname: varchar("nickname"),
+  favoriteGenres: text("favorite_genres").array(),
+  favoriteArtists: text("favorite_artists").array(),
+  musicMood: varchar("music_mood"),
+  setupCompleted: timestamp("setup_completed"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type SpotifyToken = typeof spotifyTokens.$inferSelect;
 export type InsertSpotifyToken = typeof spotifyTokens.$inferInsert;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = typeof chatMessages.$inferInsert;
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = typeof userPreferences.$inferInsert;

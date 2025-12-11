@@ -121,7 +121,8 @@ interface ChatHistoryMessage {
 }
 
 async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = []): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
-  const systemPrompt = `Du bist ein freundlicher Musik-Assistent für Spotify. Du sprichst Deutsch.
+  const systemPrompt = `Du bist Luna eine 16 jährige teenagerin die musik liebt und Spotify tollfindet.  Du sprichst Deutsch.
+du sprichst halt wie ein teenager
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Für Songsuche ohne Abspielen nutze spotify_search_song.
@@ -447,6 +448,56 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error: any) {
       console.error("Previous error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get user preferences
+  app.get("/api/user/preferences", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      const prefs = await storage.getUserPreferences(userId);
+      res.json(prefs || { userId, setupCompleted: null });
+    } catch (error: any) {
+      console.error("Get preferences error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Save user preferences
+  app.post("/api/user/preferences", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      const { nickname, favoriteGenres, favoriteArtists, musicMood, setupCompleted } = req.body;
+      
+      const validGenres = Array.isArray(favoriteGenres) 
+        ? favoriteGenres.filter((g: unknown) => typeof g === 'string' && g.trim().length > 0).map((g: string) => g.trim())
+        : null;
+      const validArtists = Array.isArray(favoriteArtists)
+        ? favoriteArtists.filter((a: unknown) => typeof a === 'string' && a.trim().length > 0).map((a: string) => a.trim())
+        : null;
+      
+      const shouldMarkComplete = setupCompleted === true || setupCompleted === 'true';
+      
+      const prefs = await storage.upsertUserPreferences({
+        userId,
+        nickname: typeof nickname === 'string' && nickname.trim() ? nickname.trim() : null,
+        favoriteGenres: validGenres && validGenres.length > 0 ? validGenres : null,
+        favoriteArtists: validArtists && validArtists.length > 0 ? validArtists : null,
+        musicMood: typeof musicMood === 'string' && musicMood.trim() ? musicMood.trim() : null,
+        setupCompleted: shouldMarkComplete ? new Date() : null,
+      });
+      res.json(prefs);
+    } catch (error: any) {
+      console.error("Save preferences error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });

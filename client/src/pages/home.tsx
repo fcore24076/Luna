@@ -1,4 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { useEffect } from "react";
 import { Music, Pause, LogOut, Play, SkipBack, SkipForward, LogIn } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,7 +10,13 @@ import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Chatbot } from "@/components/chatbot";
 import { useAuth } from "@/hooks/useAuth";
+import { HamburgerMenu } from "@/components/hamburger-menu";
 import type { NowPlayingResponse } from "@shared/types";
+
+interface UserPreferences {
+  userId: string;
+  setupCompleted: string | null;
+}
 
 function formatTime(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -251,8 +259,15 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
 }
 
 export default function Home() {
+  const [, navigate] = useLocation();
   const { isLoading: authLoading, isAuthenticated } = useAuth();
   
+  const { data: preferences, isLoading: prefsLoading, isFetched: prefsFetched, isError: prefsError } = useQuery<UserPreferences>({
+    queryKey: ['/api/user/preferences'],
+    enabled: isAuthenticated,
+    retry: false,
+  });
+
   const { data: spotifyStatus } = useQuery<{ authenticated: boolean }>({
     queryKey: ['/api/auth/status'],
     refetchInterval: 10000,
@@ -272,6 +287,12 @@ export default function Home() {
     },
   });
 
+  useEffect(() => {
+    if (isAuthenticated && prefsFetched && !prefsError && preferences && !preferences.setupCompleted) {
+      navigate("/setup");
+    }
+  }, [isAuthenticated, prefsFetched, prefsError, preferences, navigate]);
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
@@ -288,6 +309,14 @@ export default function Home() {
     );
   }
 
+  if (prefsLoading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
+        <LoadingState />
+      </div>
+    );
+  }
+
   const spotifyAuthenticated = spotifyStatus?.authenticated;
   const isAuthError = error && (error as any)?.message?.includes('401');
 
@@ -295,8 +324,9 @@ export default function Home() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="flex items-center justify-between gap-2 p-4 md:p-6 shrink-0">
         <div className="flex items-center gap-2">
+          <HamburgerMenu />
           <SiSpotify className="w-5 h-5 md:w-6 md:h-6 text-primary" />
-          <span className="font-semibold text-base md:text-lg">Now Playing</span>
+          <span className="font-semibold text-base md:text-lg">Luna</span>
         </div>
         <Button
           variant="ghost"

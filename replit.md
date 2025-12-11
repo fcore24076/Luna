@@ -107,3 +107,49 @@ Preferred communication style: Simple, everyday language (German).
 - **Auth**: Replit OpenID Connect for user authentication
 - **Environment**: `SESSION_SECRET` for session encryption
 - **Dev Plugins**: Cartographer and dev banner for Replit environment
+
+## Changelog Maintenance
+
+When making changes to this application, always update the changelog file at `client/src/lib/changelog.ts`:
+
+### Guidelines
+- **Major Features/Changes**: Add a new entry with detailed description and list of changes
+- **Minor Bugfixes**: Add entry with just "Bugfix" as description
+- **Version Numbering**: 
+  - Major features: Increment minor version (1.1.0 -> 1.2.0)
+  - Bugfixes: Increment patch version (1.2.0 -> 1.2.1)
+
+### Entry Format
+```typescript
+{
+  version: "X.Y.Z",
+  date: "YYYY-MM-DD",
+  title: "Brief Title",
+  description: "Short description of what changed.",
+  changes: [
+    "First change...",
+    "Second change...",
+  ],
+}
+```
+
+### What to Document
+- New features and functionality
+- UI/UX improvements
+- API changes
+- Performance improvements
+- Bug fixes (can be grouped as "Bugfix" for minor ones)
+
+## Navigation
+
+### Hamburger Menu
+The app uses a centralized hamburger menu configured in `client/src/lib/menuConfig.ts`. This menu appears on all pages and contains:
+- Start (Home)
+- Einstellungen (Settings)
+- Was gibt's Neues? (What's New/Changelog)
+
+### Pages
+- `/` - Main app (Now Playing + Chatbot)
+- `/setup` - Interview-style onboarding for new users
+- `/settings` - User preferences editor
+- `/whats-new` - Changelog display
