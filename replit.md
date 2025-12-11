@@ -37,6 +37,7 @@ Preferred communication style: Simple, everyday language (German).
   - `sessions` - Express session storage for Replit Auth
   - `users` - User profiles from Replit Auth (id, email, name, profile image)
   - `spotifyTokens` - Per-user Spotify OAuth tokens (userId as primary key)
+  - `chatMessages` - Per-user chat history (id, userId, role, content, createdAt)
 
 ### Spotify Integration
 - **SDK**: `@spotify/web-api-ts-sdk` official Spotify TypeScript SDK
@@ -80,7 +81,11 @@ Preferred communication style: Simple, everyday language (German).
 - `POST /api/player/pause` - Pause playback
 - `POST /api/player/next` - Skip to next track
 - `POST /api/player/previous` - Go to previous track
-- `POST /api/chat` - AI chatbot for music control
+
+### Chat
+- `GET /api/chat/history` - Get user's chat history from database
+- `DELETE /api/chat/history` - Clear user's chat history
+- `POST /api/chat` - AI chatbot for music control (saves messages to DB)
 
 ## External Dependencies
 
