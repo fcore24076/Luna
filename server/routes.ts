@@ -496,7 +496,7 @@ export async function registerRoutes(
       return res.status(400).json({ error: "Message required" });
     }
     
-    if (!GROQ_API_KEY) {
+    if (!process.env.GROQ_API_KEY) {
       return res.status(500).json({ error: "Groq API not configured" });
     }
     
