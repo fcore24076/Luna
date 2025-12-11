@@ -1,14 +1,9 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, Save, Loader2 } from "lucide-react";
-import { Link } from "wouter";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { HamburgerMenu } from "@/components/hamburger-menu";
+import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 
 interface UserPreferences {
   userId: string;
@@ -72,97 +67,333 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="flex items-center gap-2 p-4 border-b shrink-0">
-        <HamburgerMenu />
-        <h1 className="font-semibold text-lg" data-testid="text-settings-title">Einstellungen</h1>
-      </header>
+    <>
+      <style>{`
+        .luna-settings {
+          --primary-color: #6366f1;
+          --primary-light: #818cf8;
+          --secondary-color: #1e293b;
+          --bg-color: #0f172a;
+          --text-color: #f8fafc;
+          --text-light: #cbd5e1;
+          --text-muted: #94a3b8;
+          --card-bg: rgba(30, 41, 59, 0.8);
+          --input-bg: rgba(15, 23, 42, 0.8);
+          --glass-border: rgba(255, 255, 255, 0.1);
+          
+          font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+          background: var(--bg-color);
+          background-image: 
+            radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 80% 20%, rgba(236, 72, 153, 0.3) 0%, transparent 50%),
+            radial-gradient(circle at 40% 80%, rgba(139, 92, 246, 0.2) 0%, transparent 50%);
+          background-attachment: fixed;
+          color: var(--text-color);
+          display: flex;
+          flex-direction: column;
+          min-height: 100vh;
+          min-height: 100dvh;
+        }
 
-      <main className="flex-1 p-4 max-w-2xl mx-auto w-full">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        .luna-settings-header {
+          padding: 1.5rem 2rem;
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          position: relative;
+          z-index: 100;
+        }
+        
+        .luna-settings-logo {
+          display: flex;
+          align-items: center;
+          gap: 0.8rem;
+          flex: 1;
+          justify-content: center;
+        }
+        
+        .luna-settings-logo-icon {
+          width: 48px;
+          height: 48px;
+          border-radius: 50%;
+          overflow: hidden;
+        }
+        
+        .luna-settings-logo-icon img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+        
+        .luna-settings-logo-text {
+          font-size: 1.8rem;
+          font-weight: 800;
+          color: var(--text-color);
+          letter-spacing: -1px;
+        }
+        
+        .luna-settings-spacer {
+          width: 44px;
+        }
+
+        .luna-settings-main {
+          flex: 1;
+          padding: 1rem 1.5rem 2rem;
+          max-width: 600px;
+          margin: 0 auto;
+          width: 100%;
+        }
+
+        .luna-settings-title {
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: var(--text-color);
+          margin-bottom: 1.5rem;
+          text-align: center;
+        }
+
+        .luna-settings-card {
+          background: var(--card-bg);
+          border: 1px solid var(--glass-border);
+          border-radius: 16px;
+          padding: 1.5rem;
+          margin-bottom: 1.5rem;
+          backdrop-filter: blur(10px);
+        }
+
+        .luna-settings-card-title {
+          font-size: 1.1rem;
+          font-weight: 600;
+          color: var(--text-color);
+          margin-bottom: 0.5rem;
+        }
+
+        .luna-settings-card-desc {
+          font-size: 0.875rem;
+          color: var(--text-muted);
+          margin-bottom: 1.25rem;
+        }
+
+        .luna-settings-field {
+          margin-bottom: 1rem;
+        }
+
+        .luna-settings-label {
+          display: block;
+          font-size: 0.875rem;
+          font-weight: 500;
+          color: var(--text-light);
+          margin-bottom: 0.5rem;
+        }
+
+        .luna-settings-input {
+          width: 100%;
+          padding: 0.875rem 1rem;
+          background: var(--input-bg);
+          border: 1px solid var(--glass-border);
+          border-radius: 12px;
+          color: var(--text-color);
+          font-size: 1rem;
+          transition: border-color 0.2s ease;
+          box-sizing: border-box;
+        }
+
+        .luna-settings-input:focus {
+          outline: none;
+          border-color: var(--primary-color);
+        }
+
+        .luna-settings-input::placeholder {
+          color: var(--text-muted);
+        }
+
+        .luna-settings-hint {
+          font-size: 0.75rem;
+          color: var(--text-muted);
+          margin-top: 0.375rem;
+        }
+
+        .luna-settings-btn {
+          width: 100%;
+          padding: 1rem;
+          background: var(--primary-color);
+          color: white;
+          border: none;
+          border-radius: 12px;
+          font-size: 1rem;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          transition: all 0.3s ease;
+        }
+
+        .luna-settings-btn:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+        }
+
+        .luna-settings-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .luna-settings-spinner {
+          width: 18px;
+          height: 18px;
+          border: 2px solid white;
+          border-top-color: transparent;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .luna-settings-loading {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 200px;
+        }
+
+        .luna-settings-loading-spinner {
+          width: 40px;
+          height: 40px;
+          border: 3px solid var(--glass-border);
+          border-top-color: var(--primary-color);
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+
+        @media (max-width: 480px) {
+          .luna-settings-header {
+            padding: 0.8rem 1rem;
+          }
+          
+          .luna-settings-logo-text {
+            font-size: 1.3rem;
+          }
+          
+          .luna-settings-logo-icon {
+            width: 32px;
+            height: 32px;
+          }
+          
+          .luna-settings-spacer {
+            width: 36px;
+          }
+          
+          .luna-settings-main {
+            padding: 1rem;
+          }
+        }
+      `}</style>
+      
+      <div className="luna-settings">
+        <header className="luna-settings-header">
+          <HamburgerMenu />
+          <div className="luna-settings-logo">
+            <div className="luna-settings-logo-icon">
+              <img src={lunaAvatar} alt="Luna" />
+            </div>
+            <span className="luna-settings-logo-text">Luna</span>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Persönliche Daten</CardTitle>
-                <CardDescription>
+          <div className="luna-settings-spacer" />
+        </header>
+
+        <main className="luna-settings-main">
+          <h1 className="luna-settings-title" data-testid="text-settings-title">Einstellungen</h1>
+          
+          {isLoading ? (
+            <div className="luna-settings-loading">
+              <div className="luna-settings-loading-spinner" />
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit(onSubmit)}>
+              <div className="luna-settings-card">
+                <h2 className="luna-settings-card-title">Persönliche Daten</h2>
+                <p className="luna-settings-card-desc">
                   Diese Informationen helfen Luna, dich besser kennenzulernen.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="nickname">Spitzname</Label>
-                  <Input
+                </p>
+                <div className="luna-settings-field">
+                  <label className="luna-settings-label" htmlFor="nickname">Spitzname</label>
+                  <input
                     id="nickname"
+                    className="luna-settings-input"
                     placeholder="Wie soll Luna dich nennen?"
                     {...register("nickname")}
                     data-testid="input-nickname"
                   />
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Musikvorlieben</CardTitle>
-                <CardDescription>
+              <div className="luna-settings-card">
+                <h2 className="luna-settings-card-title">Musikvorlieben</h2>
+                <p className="luna-settings-card-desc">
                   Erzähl Luna von deinem Musikgeschmack.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="favoriteGenres">Lieblingsgenres</Label>
-                  <Input
+                </p>
+                
+                <div className="luna-settings-field">
+                  <label className="luna-settings-label" htmlFor="favoriteGenres">Lieblingsgenres</label>
+                  <input
                     id="favoriteGenres"
+                    className="luna-settings-input"
                     placeholder="z.B. Pop, Rock, Hip-Hop"
                     {...register("favoriteGenres")}
                     data-testid="input-genres"
                   />
-                  <p className="text-xs text-muted-foreground">Trenne mehrere Genres mit Kommas</p>
+                  <p className="luna-settings-hint">Trenne mehrere Genres mit Kommas</p>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="favoriteArtists">Lieblingskünstler</Label>
-                  <Input
+                <div className="luna-settings-field">
+                  <label className="luna-settings-label" htmlFor="favoriteArtists">Lieblingskünstler</label>
+                  <input
                     id="favoriteArtists"
+                    className="luna-settings-input"
                     placeholder="z.B. Taylor Swift, The Weeknd"
                     {...register("favoriteArtists")}
                     data-testid="input-artists"
                   />
-                  <p className="text-xs text-muted-foreground">Trenne mehrere Künstler mit Kommas</p>
+                  <p className="luna-settings-hint">Trenne mehrere Künstler mit Kommas</p>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="musicMood">Typische Musikstimmung</Label>
-                  <Input
+                <div className="luna-settings-field">
+                  <label className="luna-settings-label" htmlFor="musicMood">Typische Musikstimmung</label>
+                  <input
                     id="musicMood"
+                    className="luna-settings-input"
                     placeholder="z.B. entspannt, energiegeladen, melancholisch"
                     {...register("musicMood")}
                     data-testid="input-mood"
                   />
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!isDirty || saveMutation.isPending}
-              data-testid="button-save-settings"
-            >
-              {saveMutation.isPending ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4 mr-2" />
-              )}
-              Speichern
-            </Button>
-          </form>
-        )}
-      </main>
-    </div>
+              <button
+                type="submit"
+                className="luna-settings-btn"
+                disabled={!isDirty || saveMutation.isPending}
+                data-testid="button-save-settings"
+              >
+                {saveMutation.isPending ? (
+                  <div className="luna-settings-spinner" />
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                )}
+                Speichern
+              </button>
+            </form>
+          )}
+        </main>
+      </div>
+    </>
   );
 }
