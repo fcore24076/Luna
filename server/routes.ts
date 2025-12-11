@@ -480,6 +480,9 @@ export async function registerRoutes(
       content: message,
     });
     
+    // Add current user message to history for Groq context
+    validHistory.push({ role: "user", content: message });
+    
     try {
       const { toolCalls, response } = await callGroqWithTools(message, validHistory);
       const executedActions: string[] = [];

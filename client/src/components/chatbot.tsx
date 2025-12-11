@@ -22,15 +22,67 @@ interface ChatResponse {
   actionError: string | null;
 }
 
+interface DbChatMessage {
+  id: string;
+  userId: string;
+  role: string;
+  content: string;
+  createdAt: string | null;
+}
+
+interface ChatHistoryResponse {
+  messages: DbChatMessage[];
+}
+
+// Simple hash function for stable IDs from DB message IDs
+function hashStringToNumber(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+}
+
+const WELCOME_MESSAGE: Message = { 
+  id: 0, 
+  role: "assistant", 
+  content: "Hallo! Ich bin Luna, deine persönliche Assistentin. Wie kann ich dir heute helfen?",
+  timestamp: "Jetzt"
+};
+
 export function Chatbot() {
-  const [messages, setMessages] = useState<Message[]>([
-    { 
-      id: 0, 
-      role: "assistant", 
-      content: "Hallo! Ich bin Luna, deine persönliche Assistentin. Wie kann ich dir heute helfen?",
-      timestamp: "Jetzt"
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Load chat history from database (only on mount)
+  const { data: chatHistory, isSuccess } = useQuery<ChatHistoryResponse>({
+    queryKey: ["/api/chat/history"],
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
+  // Load messages from DB only once on initial mount
+  useEffect(() => {
+    if (isSuccess && !historyLoaded) {
+      setHistoryLoaded(true);
+      
+      if (chatHistory?.messages && chatHistory.messages.length > 0) {
+        const dbMessages: Message[] = chatHistory.messages.map((msg) => ({
+          id: hashStringToNumber(msg.id),
+          role: msg.role as "user" | "assistant",
+          content: msg.content,
+          timestamp: msg.createdAt 
+            ? new Date(msg.createdAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+            : undefined,
+        }));
+        
+        setMessages([WELCOME_MESSAGE, ...dbMessages]);
+      }
     }
-  ]);
+  }, [isSuccess, chatHistory, historyLoaded]);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
@@ -79,10 +131,7 @@ export function Chatbot() {
   
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
-      const chatHistory = messages
-        .filter(m => m.id !== 0)
-        .map(m => ({ role: m.role, content: m.content }));
-      const res = await apiRequest("POST", "/api/chat", { message, chatHistory });
+      const res = await apiRequest("POST", "/api/chat", { message });
       return res.json() as Promise<ChatResponse>;
     },
     onSuccess: (data) => {
