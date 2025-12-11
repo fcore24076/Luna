@@ -92,17 +92,17 @@ export function Chatbot() {
     return (
       <Button
         size="icon"
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-lg z-50"
+        className="fixed bottom-4 right-4 md:bottom-6 md:right-6 w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg z-50"
         onClick={() => setIsOpen(true)}
         data-testid="button-open-chat"
       >
-        <MessageCircle className="w-6 h-6" />
+        <MessageCircle className="w-5 h-5 md:w-6 md:h-6" />
       </Button>
     );
   }
 
   return (
-    <Card className="fixed bottom-6 right-6 w-80 md:w-96 h-[28rem] flex flex-col shadow-xl z-50">
+    <Card className="fixed bottom-0 right-0 left-0 md:bottom-6 md:right-6 md:left-auto w-full md:w-96 h-[60vh] md:h-[28rem] flex flex-col shadow-xl z-50 rounded-t-xl md:rounded-xl">
       <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 border-b">
         <div className="flex items-center gap-2">
           <Bot className="w-5 h-5 text-primary" />

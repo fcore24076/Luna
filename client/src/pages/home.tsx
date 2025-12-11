@@ -151,18 +151,18 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
     : 0;
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full max-w-md transition-opacity duration-300">
+    <div className="flex flex-col items-center gap-4 md:gap-6 w-full max-w-md transition-opacity duration-300 px-2">
       <div className="relative">
         {albumImage ? (
           <img
             src={albumImage}
             alt={`${track.album.name} cover`}
-            className="w-64 h-64 md:w-80 md:h-80 rounded-lg shadow-2xl object-cover"
+            className="w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 rounded-lg shadow-2xl object-cover"
             data-testid="img-album-cover"
           />
         ) : (
-          <div className="w-64 h-64 md:w-80 md:h-80 rounded-lg bg-muted flex items-center justify-center">
-            <Music className="w-24 h-24 text-muted-foreground" />
+          <div className="w-56 h-56 sm:w-64 sm:h-64 md:w-80 md:h-80 rounded-lg bg-muted flex items-center justify-center">
+            <Music className="w-20 h-20 md:w-24 md:h-24 text-muted-foreground" />
           </div>
         )}
         
@@ -294,50 +294,52 @@ export default function Home() {
   const isAuthError = error && (error as any)?.message?.includes('401');
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
-      <div className="absolute top-6 left-6 flex items-center gap-2">
-        <SiSpotify className="w-6 h-6 text-primary" />
-        <span className="font-semibold text-lg">Now Playing</span>
-      </div>
+    <div className="min-h-screen bg-background flex flex-col">
+      <header className="flex items-center justify-between gap-2 p-4 md:p-6 shrink-0">
+        <div className="flex items-center gap-2">
+          <SiSpotify className="w-5 h-5 md:w-6 md:h-6 text-primary" />
+          <span className="font-semibold text-base md:text-lg">Now Playing</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => logoutMutation.mutate()}
+          disabled={logoutMutation.isPending}
+          data-testid="button-logout"
+        >
+          <LogOut className="w-5 h-5" />
+        </Button>
+      </header>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute top-6 right-6"
-        onClick={() => logoutMutation.mutate()}
-        disabled={logoutMutation.isPending}
-        data-testid="button-logout"
-      >
-        <LogOut className="w-5 h-5" />
-      </Button>
+      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-20 md:pb-8">
+        {!spotifyAuthenticated && <SpotifyLoginCard />}
+        
+        {spotifyAuthenticated && isLoading && <LoadingState />}
+        
+        {spotifyAuthenticated && error && !isAuthError && (
+          <Card className="w-full max-w-md">
+            <CardContent className="flex flex-col items-center justify-center p-8 md:p-12 gap-4">
+              <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
+                <Music className="w-8 h-8 text-destructive" />
+              </div>
+              <div className="text-center space-y-1">
+                <h2 className="text-lg font-semibold" data-testid="text-error-title">
+                  Verbindungsfehler
+                </h2>
+                <p className="text-muted-foreground text-sm" data-testid="text-error-message">
+                  Spotify konnte nicht erreicht werden
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
-      {!spotifyAuthenticated && <SpotifyLoginCard />}
-      
-      {spotifyAuthenticated && isLoading && <LoadingState />}
-      
-      {spotifyAuthenticated && error && !isAuthError && (
-        <Card className="w-full max-w-md">
-          <CardContent className="flex flex-col items-center justify-center p-12 gap-4">
-            <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
-              <Music className="w-8 h-8 text-destructive" />
-            </div>
-            <div className="text-center space-y-1">
-              <h2 className="text-lg font-semibold" data-testid="text-error-title">
-                Verbindungsfehler
-              </h2>
-              <p className="text-muted-foreground text-sm" data-testid="text-error-message">
-                Spotify konnte nicht erreicht werden
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+        {spotifyAuthenticated && data && !isLoading && <NowPlayingCard data={data} />}
 
-      {spotifyAuthenticated && data && !isLoading && <NowPlayingCard data={data} />}
-
-      <p className="absolute bottom-6 text-xs text-muted-foreground/50">
-        Aktualisiert alle 5 Sekunden
-      </p>
+        <p className="mt-6 text-xs text-muted-foreground/50">
+          Aktualisiert alle 5 Sekunden
+        </p>
+      </main>
 
       {spotifyAuthenticated && <Chatbot />}
     </div>
