@@ -132,10 +132,11 @@ Antworte immer kurz und freundlich auf Deutsch.`;
       "Authorization": `Bearer ${GROQ_API_KEY}`,
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages,
       tools: spotifyTools,
       tool_choice: "auto",
+      "reasoning_effort": "medium",
       max_tokens: 200,
       temperature: 0.3,
     }),
