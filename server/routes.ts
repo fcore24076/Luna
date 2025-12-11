@@ -227,7 +227,7 @@ export async function registerRoutes(
     res.redirect(authUrl);
   });
   
-  // OAuth callback from Spotify
+  // OAuth callback from Spotify (requires valid Replit session)
   app.get("/api/callback", async (req, res) => {
     const code = req.query.code as string;
     const state = req.query.state as string;
@@ -241,13 +241,24 @@ export async function registerRoutes(
       return res.redirect('/?error=no_code');
     }
     
-    // Verify state
+    // Verify Replit authentication first
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.redirect('/?error=not_authenticated');
+    }
+    
+    const user = (req as any).user;
+    const email = user?.claims?.email;
+    if (!isAllowedEmail(email)) {
+      return res.redirect('/?error=access_denied');
+    }
+    
+    // Verify state (single-use CSRF protection)
     const expectedState = req.session.spotifyOAuthState;
     if (!state || state !== expectedState) {
       return res.redirect('/?error=invalid_state');
     }
     
-    // Clear state
+    // Clear state immediately (single-use)
     delete req.session.spotifyOAuthState;
     
     // Get user ID from session

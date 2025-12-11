@@ -16,7 +16,7 @@ export const sessions = pgTable(
 
 // User storage table for Replit Auth
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").primaryKey(),
   email: varchar("email").unique(),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
@@ -25,9 +25,9 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Spotify tokens per user
+// Spotify tokens per user (userId is the Replit sub claim)
 export const spotifyTokens = pgTable("spotify_tokens", {
-  userId: varchar("user_id").primaryKey().references(() => users.id),
+  userId: varchar("user_id").primaryKey(),
   accessToken: text("access_token").notNull(),
   refreshToken: text("refresh_token").notNull(),
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),

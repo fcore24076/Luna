@@ -81,7 +81,7 @@ export async function setupAuth(app: Express) {
     verified: passport.AuthenticateCallback
   ) => {
     const claims = tokens.claims();
-    const email = claims?.email;
+    const email = claims?.email as string | undefined;
     
     if (!isAllowedEmail(email)) {
       verified(null, false);
@@ -163,13 +163,29 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/replit-logout", (req, res) => {
-    req.logout(() => {
-      res.redirect(
-        client.buildEndSessionUrl(config, {
-          client_id: process.env.REPL_ID!,
-          post_logout_redirect_uri: `${req.protocol}://${req.hostname}`,
-        }).href
-      );
+    const logoutUrl = client.buildEndSessionUrl(config, {
+      client_id: process.env.REPL_ID!,
+      post_logout_redirect_uri: `${req.protocol}://${req.hostname}`,
+    }).href;
+    
+    // Clear passport user first
+    req.logout((logoutErr) => {
+      if (logoutErr) {
+        console.error("Logout error:", logoutErr);
+      }
+      
+      // Then destroy the session completely
+      if (req.session) {
+        req.session.destroy((destroyErr) => {
+          if (destroyErr) {
+            console.error("Session destroy error:", destroyErr);
+          }
+          res.clearCookie("connect.sid");
+          res.redirect(logoutUrl);
+        });
+      } else {
+        res.redirect(logoutUrl);
+      }
     });
   });
 }
