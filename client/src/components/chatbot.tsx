@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Send, Bot, User, Mic } from "lucide-react";
+import { Send, User, Mic } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 
 interface Message {
   id: number;
@@ -248,11 +249,11 @@ export function Chatbot() {
 
       <header className="luna-header px-4 py-3 md:px-6 md:py-4">
         <div className="flex items-center gap-3 max-w-4xl mx-auto w-full">
-          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl luna-avatar-assistant flex items-center justify-center">
-            <Bot className="w-5 h-5 md:w-6 md:h-6 text-white" />
+          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl overflow-hidden">
+            <img src={lunaAvatar} alt="Luna" className="w-full h-full object-cover" />
           </div>
           <div className="flex-1">
-            <h1 className="text-white font-bold text-base md:text-lg">Musik-Assistent</h1>
+            <h1 className="text-white font-bold text-base md:text-lg">Luna</h1>
             <div className="flex items-center gap-1.5">
               <div className="w-2 h-2 bg-green-500 rounded-full" />
               <span className="text-green-400 text-xs md:text-sm">Online</span>
@@ -274,14 +275,14 @@ export function Chatbot() {
               }`}
             >
               <div
-                className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  msg.role === "user" ? "luna-avatar-user" : "luna-avatar-assistant"
+                className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden ${
+                  msg.role === "user" ? "luna-avatar-user" : ""
                 }`}
               >
                 {msg.role === "user" ? (
                   <User className="w-4 h-4 md:w-5 md:h-5 text-white" />
                 ) : (
-                  <Bot className="w-4 h-4 md:w-5 md:h-5 text-white" />
+                  <img src={lunaAvatar} alt="Luna" className="w-full h-full object-cover" />
                 )}
               </div>
               <div
@@ -299,8 +300,8 @@ export function Chatbot() {
           
           {chatMutation.isPending && (
             <div className="flex items-end gap-2 md:gap-3">
-              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl luna-avatar-assistant flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 md:w-5 md:h-5 text-white" />
+              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl overflow-hidden shrink-0">
+                <img src={lunaAvatar} alt="Luna" className="w-full h-full object-cover" />
               </div>
               <div className="luna-message-assistant px-4 py-3 rounded-2xl rounded-bl-md">
                 <div className="luna-typing-indicator flex gap-1">
