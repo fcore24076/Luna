@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchTracks } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
+import type { UserPreferences } from "@shared/schema";
 import { Groq } from 'groq-sdk';
 
 declare module 'express-session' {
@@ -120,14 +121,35 @@ interface ChatHistoryMessage {
   content: string;
 }
 
-async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = []): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
-  const systemPrompt = `Du bist Luna eine 16 jährige teenagerin die musik liebt und Spotify tollfindet.  Du sprichst Deutsch.
+async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = [], userPrefs?: UserPreferences): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
+  // Build personalized system prompt based on user preferences
+  let personalizedInfo = "";
+  if (userPrefs) {
+    const parts: string[] = [];
+    if (userPrefs.nickname) {
+      parts.push(`Der Nutzer heißt ${userPrefs.nickname} - sprich ihn gerne mit Namen an.`);
+    }
+    if (Array.isArray(userPrefs.favoriteGenres) && userPrefs.favoriteGenres.length > 0) {
+      parts.push(`Lieblingsgenres: ${userPrefs.favoriteGenres.join(", ")}.`);
+    }
+    if (Array.isArray(userPrefs.favoriteArtists) && userPrefs.favoriteArtists.length > 0) {
+      parts.push(`Lieblingskünstler: ${userPrefs.favoriteArtists.join(", ")}.`);
+    }
+    if (userPrefs.musicMood) {
+      parts.push(`Bevorzugte Stimmung: ${userPrefs.musicMood}.`);
+    }
+    if (parts.length > 0) {
+      personalizedInfo = `\n\nÜber diesen Nutzer:\n${parts.join("\n")}`;
+    }
+  }
+
+  const systemPrompt = `Du bist Luna eine 16 jährige teenagerin die musik liebt und Spotify tollfindet. Du sprichst Deutsch.
 du sprichst halt wie ein teenager
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Für Songsuche ohne Abspielen nutze spotify_search_song.
 Du hast Internetzugang und kannst im Web suchen, um aktuelle Informationen zu finden.
-Antworte immer kurz und freundlich auf Deutsch.`;
+Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
 
   const historyMessages = chatHistory.map(msg => ({
     role: msg.role as "user" | "assistant",
@@ -190,7 +212,7 @@ Antworte immer kurz und freundlich auf Deutsch.`;
     }
   }
 
-  for (const [_, toolCall] of toolCallsMap) {
+  for (const [_, toolCall] of Array.from(toolCallsMap.entries())) {
     const fnName = toolCall.name;
     if (fnName.startsWith("spotify_")) {
       const action = fnName.replace("spotify_", "");
@@ -551,8 +573,11 @@ export async function registerRoutes(
       return res.status(500).json({ error: "Groq API not configured" });
     }
     
-    // Get chat history from database
-    const dbMessages = await storage.getChatMessages(userId, 20);
+    // Get chat history and user preferences from database
+    const [dbMessages, userPrefs] = await Promise.all([
+      storage.getChatMessages(userId, 20),
+      storage.getUserPreferences(userId)
+    ]);
     const validHistory: ChatHistoryMessage[] = dbMessages.map(msg => ({
       role: msg.role as "user" | "assistant",
       content: msg.content,
@@ -571,7 +596,7 @@ export async function registerRoutes(
     validHistory.push({ role: "user", content: message });
     
     try {
-      const { toolCalls, response } = await callGroqWithTools(message, validHistory);
+      const { toolCalls, response } = await callGroqWithTools(message, validHistory, userPrefs);
       const executedActions: string[] = [];
       let actionError: string | null = null;
       let finalResponse = response;

@@ -287,82 +287,86 @@
   }
 }
 
-/* Luna Login Card Styles */
+/* Luna Login Screen - Fullscreen immersive design */
 .luna-login-container {
-  min-height: 100vh;
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 40%, #312e81 70%, #4c1d95 100%);
   padding: 1.5rem;
-  position: relative;
   overflow: hidden;
 }
 
 .luna-login-container::before {
   content: '';
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle at 30% 70%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
-              radial-gradient(circle at 70% 30%, rgba(236, 72, 153, 0.1) 0%, transparent 50%);
-  animation: luna-glow 15s ease-in-out infinite alternate;
-  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 35%, #312e81 60%, #4c1d95 85%, #581c87 100%);
+  z-index: -2;
 }
 
-@keyframes luna-glow {
-  0% { transform: translate(0, 0) scale(1); }
-  100% { transform: translate(-5%, 5%) scale(1.1); }
+.luna-login-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: 
+    radial-gradient(ellipse 80% 50% at 20% 80%, rgba(139, 92, 246, 0.25) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(236, 72, 153, 0.15) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(99, 102, 241, 0.1) 0%, transparent 70%);
+  z-index: -1;
+  animation: luna-ambient 20s ease-in-out infinite alternate;
+}
+
+@keyframes luna-ambient {
+  0% { opacity: 0.8; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.9; transform: scale(1.02); }
 }
 
 .luna-login-card {
-  background: rgba(30, 27, 75, 0.6);
-  border-radius: 28px;
-  padding: 3rem 2.5rem;
+  background: rgba(15, 23, 42, 0.4);
+  border-radius: 32px;
+  padding: 3.5rem 3rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.75rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
-              0 0 0 1px rgba(139, 92, 246, 0.1);
-  border: 1px solid rgba(139, 92, 246, 0.2);
-  backdrop-filter: blur(20px);
-  max-width: 400px;
+  gap: 2rem;
+  box-shadow: 
+    0 0 0 1px rgba(139, 92, 246, 0.15),
+    0 25px 50px -12px rgba(0, 0, 0, 0.6),
+    0 0 100px rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  max-width: 420px;
   width: 100%;
   position: relative;
-  z-index: 1;
 }
 
 .luna-login-avatar {
-  width: 120px;
-  height: 120px;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.4), rgba(236, 72, 153, 0.3));
+  width: 140px;
+  height: 140px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 40px rgba(139, 92, 246, 0.4),
-              0 0 80px rgba(139, 92, 246, 0.2);
-  padding: 4px;
   position: relative;
-}
-
-.luna-login-avatar::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
+  padding: 5px;
   background: linear-gradient(135deg, #8b5cf6, #ec4899, #8b5cf6);
-  z-index: -1;
-  animation: avatar-ring 4s linear infinite;
+  animation: avatar-glow 3s ease-in-out infinite;
 }
 
-@keyframes avatar-ring {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+@keyframes avatar-glow {
+  0%, 100% { 
+    box-shadow: 0 0 30px rgba(139, 92, 246, 0.5), 0 0 60px rgba(139, 92, 246, 0.3);
+  }
+  50% { 
+    box-shadow: 0 0 50px rgba(236, 72, 153, 0.5), 0 0 80px rgba(139, 92, 246, 0.4);
+  }
 }
 
 .luna-login-avatar img {
@@ -370,32 +374,28 @@
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-}
-
-.luna-login-icon {
-  width: 60px;
-  height: 60px;
-  fill: #a78bfa;
+  border: 3px solid rgba(15, 23, 42, 0.8);
 }
 
 .luna-login-title {
-  font-size: 2.25rem;
+  font-size: 2.5rem;
   font-weight: 700;
-  color: #ffffff;
   margin: 0;
   text-align: center;
-  background: linear-gradient(135deg, #ffffff 0%, #c4b5fd 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #e9d5ff 50%, #c4b5fd 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  letter-spacing: -0.02em;
 }
 
 .luna-login-subtitle {
-  font-size: 1.1rem;
-  color: rgba(196, 181, 253, 0.8);
-  margin: 0;
+  font-size: 1.15rem;
+  color: rgba(196, 181, 253, 0.85);
+  margin: -0.5rem 0 0 0;
   text-align: center;
   font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 .luna-login-button {
@@ -403,47 +403,52 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 1rem 2.5rem;
+  padding: 1.1rem 3rem;
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%);
   border: none;
   border-radius: 50px;
   color: #ffffff;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  min-width: 220px;
-  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+  transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+  min-width: 240px;
+  box-shadow: 
+    0 4px 20px rgba(139, 92, 246, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  margin-top: 0.5rem;
 }
 
 .luna-login-button:hover {
   background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 50%, #7c3aed 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.5);
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 
+    0 8px 30px rgba(139, 92, 246, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .luna-login-button:active {
-  transform: translateY(0);
-}
-
-.luna-login-button-icon {
-  width: 22px;
-  height: 22px;
+  transform: translateY(-1px) scale(1);
 }
 
 @media (max-width: 480px) {
+  .luna-login-container {
+    padding: 1rem;
+  }
+  
   .luna-login-card {
     padding: 2.5rem 2rem;
-    border-radius: 24px;
+    border-radius: 28px;
+    gap: 1.5rem;
   }
   
   .luna-login-avatar {
-    width: 100px;
-    height: 100px;
+    width: 110px;
+    height: 110px;
   }
   
   .luna-login-title {
-    font-size: 1.875rem;
+    font-size: 2rem;
   }
   
   .luna-login-subtitle {
@@ -452,7 +457,19 @@
   
   .luna-login-button {
     min-width: 200px;
-    padding: 0.875rem 2rem;
+    padding: 1rem 2.5rem;
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .luna-login-card {
+    padding: 4rem 4rem;
+  }
+  
+  .luna-login-avatar {
+    width: 160px;
+    height: 160px;
   }
 }
 

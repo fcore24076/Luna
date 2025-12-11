@@ -293,11 +293,7 @@ export default function Home() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 md:p-8">
-        <LoginCard />
-      </div>
-    );
+    return <LoginCard />;
   }
 
   if (prefsLoading) {
