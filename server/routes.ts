@@ -117,5 +117,64 @@ export async function registerRoutes(
     }
   });
 
+  // Playback control: Play/Pause
+  app.post("/api/player/play", async (req, res) => {
+    if (!isAuthenticated()) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    try {
+      const spotify = await getSpotifyClient();
+      await spotify.player.startResumePlayback("");
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Play error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/player/pause", async (req, res) => {
+    if (!isAuthenticated()) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    try {
+      const spotify = await getSpotifyClient();
+      await spotify.player.pausePlayback("");
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Pause error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Playback control: Next track
+  app.post("/api/player/next", async (req, res) => {
+    if (!isAuthenticated()) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    try {
+      const spotify = await getSpotifyClient();
+      await spotify.player.skipToNext("");
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Next error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Playback control: Previous track
+  app.post("/api/player/previous", async (req, res) => {
+    if (!isAuthenticated()) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    try {
+      const spotify = await getSpotifyClient();
+      await spotify.player.skipToPrevious("");
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Previous error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Music, Pause, Volume2, LogIn, LogOut } from "lucide-react";
+import { Music, Pause, Volume2, LogIn, LogOut, Play, SkipBack, SkipForward } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,6 +80,36 @@ function EmptyState() {
 function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
   const { track, isPlaying, progress_ms } = data;
   
+  const playMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/player/play'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    },
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/player/pause'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    },
+  });
+
+  const nextMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/player/next'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    },
+  });
+
+  const previousMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/player/previous'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/now-playing'] });
+    },
+  });
+
+  const isControlLoading = playMutation.isPending || pauseMutation.isPending || nextMutation.isPending || previousMutation.isPending;
+  
   if (!track) {
     return <EmptyState />;
   }
@@ -147,6 +177,43 @@ function NowPlayingCard({ data }: { data: NowPlayingResponse }) {
         >
           {track.album.name}
         </p>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => previousMutation.mutate()}
+          disabled={isControlLoading}
+          data-testid="button-previous"
+        >
+          <SkipBack className="w-5 h-5" />
+        </Button>
+        
+        <Button
+          variant="default"
+          size="icon"
+          className="w-14 h-14 rounded-full"
+          onClick={() => isPlaying ? pauseMutation.mutate() : playMutation.mutate()}
+          disabled={isControlLoading}
+          data-testid="button-play-pause"
+        >
+          {isPlaying ? (
+            <Pause className="w-6 h-6" />
+          ) : (
+            <Play className="w-6 h-6 ml-0.5" />
+          )}
+        </Button>
+        
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => nextMutation.mutate()}
+          disabled={isControlLoading}
+          data-testid="button-next"
+        >
+          <SkipForward className="w-5 h-5" />
+        </Button>
       </div>
 
       <div className="w-full max-w-xs space-y-2">
