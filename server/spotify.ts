@@ -8,6 +8,12 @@ const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
 const TOKEN_ID = "default";
 
+// Erlaubte Redirect URIs für verschiedene Deployments
+const ALLOWED_REDIRECT_URIS = [
+  'https://spotify-announcer--pankhurl.replit.app/api/callback',
+  'https://fcore2407.com/api/callback'
+];
+
 interface TokenData {
   accessToken: string;
   refreshToken: string;
