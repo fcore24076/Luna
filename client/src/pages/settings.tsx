@@ -69,6 +69,19 @@ export default function Settings() {
   return (
     <>
       <style>{`
+        .luna-settings,
+        .luna-settings *,
+        .luna-settings *::before,
+        .luna-settings *::after {
+          box-sizing: border-box;
+        }
+        
+        .luna-settings input,
+        .luna-settings button,
+        .luna-settings label {
+          font-family: inherit;
+        }
+        
         .luna-settings {
           --primary-color: #6366f1;
           --primary-light: #818cf8;

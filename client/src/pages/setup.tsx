@@ -147,6 +147,13 @@ export default function Setup() {
   return (
     <>
       <style>{`
+        .luna-setup,
+        .luna-setup *,
+        .luna-setup *::before,
+        .luna-setup *::after {
+          box-sizing: border-box;
+        }
+        
         .luna-setup {
           --primary-color: #6366f1;
           --primary-light: #818cf8;
@@ -182,6 +189,14 @@ export default function Setup() {
           padding-right: env(safe-area-inset-right, 0);
           padding-bottom: env(safe-area-inset-bottom, 0);
           box-sizing: border-box;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+        
+        .luna-setup input,
+        .luna-setup button {
+          font-family: inherit;
+          color: inherit;
         }
         
         .luna-setup::before {

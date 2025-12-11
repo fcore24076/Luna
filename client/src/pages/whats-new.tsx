@@ -6,6 +6,13 @@ export default function WhatsNew() {
   return (
     <>
       <style>{`
+        .luna-whats-new,
+        .luna-whats-new *,
+        .luna-whats-new *::before,
+        .luna-whats-new *::after {
+          box-sizing: border-box;
+        }
+        
         .luna-whats-new {
           --primary-color: #6366f1;
           --primary-light: #818cf8;
