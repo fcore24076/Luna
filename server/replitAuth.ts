@@ -52,8 +52,6 @@ function updateUserSession(
   user.expires_at = user.claims?.exp;
 }
 
-const ALLOWED_EMAIL = process.env.ALLOWED_LOGIN_EMAIL || "";
-
 async function upsertUser(claims: any) {
   await storage.upsertUser({
     id: claims["sub"],
@@ -62,11 +60,6 @@ async function upsertUser(claims: any) {
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
   });
-}
-
-export function isAllowedEmail(email: string | null | undefined): boolean {
-  if (!ALLOWED_EMAIL) return true;
-  return email?.toLowerCase() === ALLOWED_EMAIL.toLowerCase();
 }
 
 export async function setupAuth(app: Express) {
@@ -82,13 +75,6 @@ export async function setupAuth(app: Express) {
     verified: passport.AuthenticateCallback
   ) => {
     const claims = tokens.claims();
-    const email = claims?.email as string | undefined;
-    
-    if (!isAllowedEmail(email)) {
-      verified(null, false);
-      return;
-    }
-    
     await upsertUser(claims);
     const user = {};
     updateUserSession(user, tokens);
@@ -139,18 +125,8 @@ export async function setupAuth(app: Express) {
         return res.redirect("/api/replit-login");
       }
       if (!user) {
-        if (req.session) {
-          req.session.destroy((destroyErr) => {
-            if (destroyErr) {
-              console.error("Session destroy error:", destroyErr);
-            }
-            res.clearCookie("connect.sid");
-            res.redirect("/coming-soon");
-          });
-        } else {
-          res.redirect("/coming-soon");
-        }
-        return;
+        console.error("No user returned from auth");
+        return res.redirect("/api/replit-login");
       }
       
       req.logIn(user, (loginErr) => {

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { randomBytes } from "crypto";
 import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack } from "./spotify";
-import { setupAuth, isReplitAuthenticated, isAllowedEmail } from "./replitAuth";
+import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
 
 declare module 'express-session' {
@@ -17,20 +17,6 @@ function getUserId(req: Request): string | null {
   return user?.claims?.sub || null;
 }
 
-function requireAllowedUser(req: Request, res: Response, next: NextFunction) {
-  if (!req.isAuthenticated || !req.isAuthenticated()) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-  
-  const user = (req as any).user;
-  const email = user?.claims?.email;
-  
-  if (!isAllowedEmail(email)) {
-    return res.status(403).json({ message: "Access denied" });
-  }
-  
-  next();
-}
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
@@ -221,7 +207,7 @@ export async function registerRoutes(
   });
   
   // Spotify Auth status endpoint (per-user)
-  app.get("/api/auth/status", requireAllowedUser, async (req, res) => {
+  app.get("/api/auth/status", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId) {
       return res.json({ authenticated: false });
@@ -230,7 +216,7 @@ export async function registerRoutes(
   });
   
   // Login redirect to Spotify (requires Replit auth first)
-  app.get("/api/login", requireAllowedUser, (req, res) => {
+  app.get("/api/login", isReplitAuthenticated, (req, res) => {
     const userId = getUserId(req);
     if (!userId) {
       return res.status(401).json({ error: "Not authenticated" });
@@ -264,12 +250,6 @@ export async function registerRoutes(
       return res.redirect('/?error=not_authenticated');
     }
     
-    const user = (req as any).user;
-    const email = user?.claims?.email;
-    if (!isAllowedEmail(email)) {
-      return res.redirect('/?error=access_denied');
-    }
-    
     // Verify state (single-use CSRF protection)
     const expectedState = req.session.spotifyOAuthState;
     if (!state || state !== expectedState) {
@@ -296,7 +276,7 @@ export async function registerRoutes(
   });
   
   // Logout endpoint (clears user's Spotify tokens)
-  app.post("/api/logout", requireAllowedUser, async (req, res) => {
+  app.post("/api/logout", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (userId) {
       await logout(userId);
@@ -305,7 +285,7 @@ export async function registerRoutes(
   });
 
   // Spotify Now Playing API endpoint (per-user)
-  app.get("/api/now-playing", requireAllowedUser, async (req, res) => {
+  app.get("/api/now-playing", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -376,7 +356,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Play (per-user)
-  app.post("/api/player/play", requireAllowedUser, async (req, res) => {
+  app.post("/api/player/play", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -391,7 +371,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Pause (per-user)
-  app.post("/api/player/pause", requireAllowedUser, async (req, res) => {
+  app.post("/api/player/pause", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -406,7 +386,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Next track (per-user)
-  app.post("/api/player/next", requireAllowedUser, async (req, res) => {
+  app.post("/api/player/next", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -421,7 +401,7 @@ export async function registerRoutes(
   });
 
   // Playback control: Previous track (per-user)
-  app.post("/api/player/previous", requireAllowedUser, async (req, res) => {
+  app.post("/api/player/previous", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
@@ -436,7 +416,7 @@ export async function registerRoutes(
   });
 
   // Chatbot endpoint with function calling (per-user)
-  app.post("/api/chat", requireAllowedUser, async (req, res) => {
+  app.post("/api/chat", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId || !(await isSpotifyAuthenticated(userId))) {
       return res.status(401).json({ error: "not_authenticated" });
