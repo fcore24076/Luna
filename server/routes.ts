@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated, logout, spotifyApiRequest } from "./spotify";
 import type { NowPlayingResponse } from "@shared/types";
 
 export async function registerRoutes(
@@ -117,14 +117,13 @@ export async function registerRoutes(
     }
   });
 
-  // Playback control: Play/Pause
+  // Playback control: Play
   app.post("/api/player/play", async (req, res) => {
     if (!isAuthenticated()) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      const spotify = await getSpotifyClient();
-      await spotify.player.startResumePlayback("");
+      await spotifyApiRequest("/play", "PUT");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Play error:", error.message);
@@ -132,13 +131,13 @@ export async function registerRoutes(
     }
   });
 
+  // Playback control: Pause
   app.post("/api/player/pause", async (req, res) => {
     if (!isAuthenticated()) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      const spotify = await getSpotifyClient();
-      await spotify.player.pausePlayback("");
+      await spotifyApiRequest("/pause", "PUT");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Pause error:", error.message);
@@ -152,8 +151,7 @@ export async function registerRoutes(
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      const spotify = await getSpotifyClient();
-      await spotify.player.skipToNext("");
+      await spotifyApiRequest("/next", "POST");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Next error:", error.message);
@@ -167,8 +165,7 @@ export async function registerRoutes(
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
-      const spotify = await getSpotifyClient();
-      await spotify.player.skipToPrevious("");
+      await spotifyApiRequest("/previous", "POST");
       res.json({ success: true });
     } catch (error: any) {
       console.error("Previous error:", error.message);
