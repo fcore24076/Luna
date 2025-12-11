@@ -209,6 +209,27 @@ export function HamburgerMenu() {
           {menuItems.map((item) => {
             const isActive = location === item.path;
             const Icon = item.icon;
+            
+            if (item.isLogout) {
+              return (
+                <div
+                  key={item.id}
+                  className="luna-menu-item"
+                  onClick={async () => {
+                    setOpen(false);
+                    try {
+                      await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+                    } catch {}
+                    window.location.href = '/api/replit-logout';
+                  }}
+                  data-testid={`menu-item-${item.id}`}
+                >
+                  <Icon />
+                  {item.label}
+                </div>
+              );
+            }
+            
             return (
               <Link key={item.id} href={item.path}>
                 <div

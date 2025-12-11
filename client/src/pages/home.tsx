@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
-import { Music, Pause, LogOut, Play, SkipBack, SkipForward, LogIn } from "lucide-react";
+import { Music, Pause, Play, SkipBack, SkipForward, LogIn } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -280,13 +280,6 @@ export default function Home() {
     enabled: isAuthenticated && spotifyStatus?.authenticated === true,
   });
 
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest('POST', '/api/logout');
-      window.location.href = '/api/replit-logout';
-    },
-  });
-
   useEffect(() => {
     if (isAuthenticated && prefsFetched && !prefsError && preferences && !preferences.setupCompleted) {
       navigate("/setup");
@@ -322,21 +315,10 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="flex items-center justify-between gap-2 p-4 md:p-6 shrink-0">
-        <div className="flex items-center gap-2">
-          <HamburgerMenu />
-          <SiSpotify className="w-5 h-5 md:w-6 md:h-6 text-primary" />
-          <span className="font-semibold text-base md:text-lg">Luna</span>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => logoutMutation.mutate()}
-          disabled={logoutMutation.isPending}
-          data-testid="button-logout"
-        >
-          <LogOut className="w-5 h-5" />
-        </Button>
+      <header className="flex items-center gap-2 p-4 md:p-6 shrink-0">
+        <HamburgerMenu />
+        <SiSpotify className="w-5 h-5 md:w-6 md:h-6 text-primary" />
+        <span className="font-semibold text-base md:text-lg">Luna</span>
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-20 md:pb-8">
