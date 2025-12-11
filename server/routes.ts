@@ -10,8 +10,8 @@ export async function registerRoutes(
 ): Promise<Server> {
   
   // Auth status endpoint
-  app.get("/api/auth/status", (req, res) => {
-    res.json({ authenticated: isAuthenticated() });
+  app.get("/api/auth/status", async (req, res) => {
+    res.json({ authenticated: await isAuthenticated() });
   });
   
   // Login redirect to Spotify
@@ -45,14 +45,14 @@ export async function registerRoutes(
   });
   
   // Logout endpoint
-  app.post("/api/logout", (req, res) => {
-    logout();
+  app.post("/api/logout", async (req, res) => {
+    await logout();
     res.json({ success: true });
   });
 
   // Spotify Now Playing API endpoint
   app.get("/api/now-playing", async (req, res) => {
-    if (!isAuthenticated()) {
+    if (!(await isAuthenticated())) {
       return res.status(401).json({
         error: "not_authenticated",
         message: "Please login with Spotify first",
@@ -119,7 +119,7 @@ export async function registerRoutes(
 
   // Playback control: Play
   app.post("/api/player/play", async (req, res) => {
-    if (!isAuthenticated()) {
+    if (!(await isAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
@@ -133,7 +133,7 @@ export async function registerRoutes(
 
   // Playback control: Pause
   app.post("/api/player/pause", async (req, res) => {
-    if (!isAuthenticated()) {
+    if (!(await isAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
@@ -147,7 +147,7 @@ export async function registerRoutes(
 
   // Playback control: Next track
   app.post("/api/player/next", async (req, res) => {
-    if (!isAuthenticated()) {
+    if (!(await isAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {
@@ -161,7 +161,7 @@ export async function registerRoutes(
 
   // Playback control: Previous track
   app.post("/api/player/previous", async (req, res) => {
-    if (!isAuthenticated()) {
+    if (!(await isAuthenticated())) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     try {

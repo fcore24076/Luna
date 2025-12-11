@@ -1,15 +1,60 @@
-// Custom Spotify OAuth Integration
+// Custom Spotify OAuth Integration with Database Token Storage
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
+import { db } from "./db";
+import { spotifyTokens } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID!;
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET!;
+const TOKEN_ID = "default";
 
-// In-memory token storage (for single user)
-let tokenData: {
+interface TokenData {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
-} | null = null;
+}
+
+let cachedToken: TokenData | null = null;
+
+async function loadTokenFromDb(): Promise<TokenData | null> {
+  if (cachedToken) return cachedToken;
+  
+  const result = await db.select().from(spotifyTokens).where(eq(spotifyTokens.id, TOKEN_ID));
+  if (result.length > 0) {
+    cachedToken = {
+      accessToken: result[0].accessToken,
+      refreshToken: result[0].refreshToken,
+      expiresAt: result[0].expiresAt,
+    };
+    return cachedToken;
+  }
+  return null;
+}
+
+async function saveTokenToDb(token: TokenData): Promise<void> {
+  cachedToken = token;
+  await db
+    .insert(spotifyTokens)
+    .values({
+      id: TOKEN_ID,
+      accessToken: token.accessToken,
+      refreshToken: token.refreshToken,
+      expiresAt: token.expiresAt,
+    })
+    .onConflictDoUpdate({
+      target: spotifyTokens.id,
+      set: {
+        accessToken: token.accessToken,
+        refreshToken: token.refreshToken,
+        expiresAt: token.expiresAt,
+      },
+    });
+}
+
+async function deleteTokenFromDb(): Promise<void> {
+  cachedToken = null;
+  await db.delete(spotifyTokens).where(eq(spotifyTokens.id, TOKEN_ID));
+}
 
 export function getRedirectUri(host: string): string {
   const protocol = host.includes('localhost') ? 'http' : 'https';
@@ -21,7 +66,8 @@ export function getAuthUrl(host: string): string {
   const scopes = [
     'user-read-currently-playing',
     'user-read-playback-state',
-    'user-read-recently-played'
+    'user-read-recently-played',
+    'user-modify-playback-state'
   ].join(' ');
   
   const params = new URLSearchParams({
@@ -58,14 +104,15 @@ export async function exchangeCodeForToken(code: string, host: string): Promise<
   
   const data = await response.json();
   
-  tokenData = {
+  await saveTokenToDb({
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
     expiresAt: Date.now() + (data.expires_in * 1000)
-  };
+  });
 }
 
 async function refreshAccessToken(): Promise<void> {
+  const tokenData = await loadTokenFromDb();
   if (!tokenData?.refreshToken) {
     throw new Error('No refresh token available');
   }
@@ -83,62 +130,64 @@ async function refreshAccessToken(): Promise<void> {
   });
   
   if (!response.ok) {
-    tokenData = null;
+    await deleteTokenFromDb();
     throw new Error('Token refresh failed - please login again');
   }
   
   const data = await response.json();
   
-  tokenData = {
+  await saveTokenToDb({
     accessToken: data.access_token,
     refreshToken: data.refresh_token || tokenData.refreshToken,
     expiresAt: Date.now() + (data.expires_in * 1000)
-  };
+  });
 }
 
-export function isAuthenticated(): boolean {
-  return tokenData !== null;
+export async function isAuthenticated(): Promise<boolean> {
+  const token = await loadTokenFromDb();
+  return token !== null;
 }
 
-export function logout(): void {
-  tokenData = null;
+export async function logout(): Promise<void> {
+  await deleteTokenFromDb();
 }
 
 export async function getSpotifyClient(): Promise<SpotifyApi> {
+  let tokenData = await loadTokenFromDb();
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
   }
   
-  // Refresh token if expired or about to expire (within 5 minutes)
   if (Date.now() > tokenData.expiresAt - 300000) {
     await refreshAccessToken();
+    tokenData = await loadTokenFromDb();
   }
   
   const spotify = SpotifyApi.withAccessToken(SPOTIFY_CLIENT_ID, {
-    access_token: tokenData.accessToken,
+    access_token: tokenData!.accessToken,
     token_type: "Bearer",
-    expires_in: Math.floor((tokenData.expiresAt - Date.now()) / 1000),
-    refresh_token: tokenData.refreshToken,
+    expires_in: Math.floor((tokenData!.expiresAt - Date.now()) / 1000),
+    refresh_token: tokenData!.refreshToken,
   });
   
   return spotify;
 }
 
-// Direct API call for player controls (more reliable than SDK)
 export async function spotifyApiRequest(endpoint: string, method: string = 'PUT'): Promise<void> {
+  let tokenData = await loadTokenFromDb();
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
   }
   
-  // Refresh token if expired or about to expire
   if (Date.now() > tokenData.expiresAt - 300000) {
     await refreshAccessToken();
+    tokenData = await loadTokenFromDb();
   }
   
   const response = await fetch(`https://api.spotify.com/v1/me/player${endpoint}`, {
     method,
     headers: {
-      'Authorization': `Bearer ${tokenData.accessToken}`,
+      'Authorization': `Bearer ${tokenData!.accessToken}`,
       'Content-Type': 'application/json'
     }
   });
