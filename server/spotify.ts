@@ -374,6 +374,9 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
+  // Kurze Verzögerung damit Spotify die Playlist aktualisieren kann
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
   // Starte die Playlist
   const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
     method: 'PUT',
