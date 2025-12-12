@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { randomBytes } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchAndPlayTrackWithAutoplay, searchTracks } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchAndPlayTrackWithAutoplay, searchTracks, addToQueue } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import { 
   getGoogleCalendarAuthUrl, 
@@ -207,6 +207,27 @@ const spotifyTools = [
           song_name: {
             type: "string",
             description: "Der Name des Songs oder Suchbegriff"
+          }
+        },
+        required: ["song_name"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "spotify_add_to_queue",
+      description: "Fügt einen Song zur Warteschlange hinzu OHNE die aktuelle Wiedergabe zu unterbrechen. Nutze diese Funktion wenn der Nutzer einen Song zur Warteschlange/Queue hinzufügen möchte, z.B. 'füg das zur Warteschlange hinzu', 'queue Bohemian Rhapsody', 'spiel das als nächstes', 'danach bitte Shape of You'.",
+      parameters: {
+        type: "object",
+        properties: {
+          song_name: {
+            type: "string",
+            description: "Der Name des Songs der zur Warteschlange hinzugefügt werden soll"
+          },
+          artist_name: {
+            type: "string",
+            description: "Optional: Der Name des Künstlers/der Band"
           }
         },
         required: ["song_name"]
@@ -458,7 +479,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       const action = fnName.replace("spotify_", "");
       let args: any;
       
-      if (action === "play_song" || action === "search_song") {
+      if (action === "play_song" || action === "search_song" || action === "add_to_queue") {
         try {
           args = JSON.parse(toolCall.arguments);
         } catch {
@@ -489,6 +510,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       previous: "Zurück zum vorherigen Song!",
       play_song: "Ich suche den Song...",
       search_song: "Ich suche nach dem Song...",
+      add_to_queue: "Ich füge den Song zur Warteschlange hinzu...",
       calendar_get_today: "Ich schaue nach deinen Terminen für heute...",
       calendar_get_upcoming: "Ich hole deine kommenden Termine...",
       calendar_create_event: "Ich erstelle den Termin...",
@@ -979,6 +1001,16 @@ export async function registerRoutes(
                 } else {
                   finalResponse = `Ich konnte leider keine Songs zu "${toolCall.args.song_name}" finden.`;
                 }
+              }
+              break;
+            case "add_to_queue":
+              if (toolCall.args?.song_name) {
+                const query = toolCall.args.artist_name 
+                  ? `${toolCall.args.song_name} ${toolCall.args.artist_name}`
+                  : toolCall.args.song_name;
+                const result = await addToQueue(userId, query);
+                executedActions.push("add_to_queue");
+                finalResponse = `"${result.trackName}" von ${result.artistName} wurde zur Warteschlange hinzugefügt!`;
               }
               break;
             case "calendar_get_today":

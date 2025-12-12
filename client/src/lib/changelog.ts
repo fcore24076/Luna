@@ -8,6 +8,18 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2025-12-12",
+    title: "Autoplay & Warteschlange",
+    description: "Neue Spotify-Funktionen: Autoplay-Modus und Songs zur Warteschlange hinzufügen!",
+    changes: [
+      "Autoplay-Modus: Luna verwaltet eine eigene Playlist für dich (in Einstellungen aktivierbar)",
+      "Warteschlangen-Funktion: Sag 'Füg das zur Warteschlange hinzu' oder 'Queue Bohemian Rhapsody'",
+      "Performance-Optimierung: Schnellere Song-Wiedergabe durch API-Caching",
+      "Warnung beim Aktivieren von Autoplay mit Luna-Dialog",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2025-12-12",
     title: "Google Kalender Integration",

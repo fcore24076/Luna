@@ -261,6 +261,54 @@ export async function searchAndPlayTrack(userId: string, query: string): Promise
   };
 }
 
+export async function addToQueue(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
+  let tokenData = await loadTokenFromDb(userId);
+  if (!tokenData) {
+    throw new Error('Not authenticated - please login with Spotify');
+  }
+  
+  if (Date.now() > tokenData.expiresAt - 300000) {
+    await refreshAccessToken(userId);
+    tokenData = await loadTokenFromDb(userId);
+  }
+  
+  const searchParams = new URLSearchParams({
+    q: query,
+    type: 'track',
+    limit: '1'
+  });
+  
+  const searchResponse = await fetch(`https://api.spotify.com/v1/search?${searchParams}`, {
+    headers: { 'Authorization': `Bearer ${tokenData!.accessToken}` }
+  });
+  
+  if (!searchResponse.ok) {
+    throw new Error('Suche fehlgeschlagen');
+  }
+  
+  const searchData = await searchResponse.json();
+  const track = searchData.tracks?.items?.[0];
+  
+  if (!track) {
+    throw new Error('Kein Song gefunden');
+  }
+  
+  const queueResponse = await fetch(`https://api.spotify.com/v1/me/player/queue?uri=${encodeURIComponent(track.uri)}`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${tokenData!.accessToken}` }
+  });
+  
+  if (!queueResponse.ok && queueResponse.status !== 204) {
+    const errorText = await queueResponse.text();
+    throw new Error(errorText || 'Zur Warteschlange hinzufügen fehlgeschlagen');
+  }
+  
+  return {
+    trackName: track.name,
+    artistName: track.artists.map((a: { name: string }) => a.name).join(', ')
+  };
+}
+
 // Autoplay-Funktion: Verwaltet die "Lunas Songs" Playlist
 const LUNA_PLAYLIST_NAME = "Lunas Songs";
 
