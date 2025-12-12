@@ -4,8 +4,18 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { HamburgerMenu } from "@/components/hamburger-menu";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface UserPreferences {
   userId: string;
@@ -13,6 +23,7 @@ interface UserPreferences {
   favoriteGenres: string[] | null;
   favoriteArtists: string[] | null;
   musicMood: string | null;
+  autoplayEnabled: string | null;
   setupCompleted: string | null;
 }
 
@@ -31,10 +42,49 @@ interface FormData {
 export default function Settings() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [showAutoplayDialog, setShowAutoplayDialog] = useState(false);
   
   const { data: preferences, isLoading } = useQuery<UserPreferences>({
     queryKey: ["/api/user/preferences"],
   });
+  
+  const autoplayMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      return apiRequest("POST", "/api/user/preferences", {
+        autoplayEnabled: enabled ? "true" : "false"
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/preferences"] });
+      toast({
+        title: "Gespeichert",
+        description: preferences?.autoplayEnabled === "true" 
+          ? "Autoplay wurde deaktiviert." 
+          : "Autoplay wurde aktiviert.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Fehler",
+        description: "Einstellung konnte nicht gespeichert werden.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const handleAutoplayToggle = () => {
+    const isCurrentlyEnabled = preferences?.autoplayEnabled === "true";
+    if (isCurrentlyEnabled) {
+      autoplayMutation.mutate(false);
+    } else {
+      setShowAutoplayDialog(true);
+    }
+  };
+  
+  const confirmAutoplayEnable = () => {
+    setShowAutoplayDialog(false);
+    autoplayMutation.mutate(true);
+  };
 
   const { data: calendarStatus, isLoading: calendarLoading } = useQuery<GoogleCalendarStatus>({
     queryKey: ["/api/google-calendar/status"],
@@ -478,6 +528,94 @@ export default function Settings() {
             justify-content: space-between;
           }
         }
+
+        /* Luna Autoplay Dialog Styles */
+        .luna-autoplay-dialog {
+          background: linear-gradient(135deg, rgba(139, 92, 246, 0.95) 0%, rgba(99, 102, 241, 0.95) 100%) !important;
+          border: 1px solid rgba(255, 255, 255, 0.2) !important;
+          border-radius: 20px !important;
+          padding: 1.5rem !important;
+          max-width: 340px !important;
+          backdrop-filter: blur(20px);
+          box-shadow: 0 20px 50px rgba(139, 92, 246, 0.4);
+        }
+
+        .luna-autoplay-dialog-header {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          gap: 0.75rem;
+        }
+
+        .luna-autoplay-dialog-avatar {
+          width: 64px;
+          height: 64px;
+          border-radius: 50%;
+          overflow: hidden;
+          border: 3px solid rgba(255, 255, 255, 0.3);
+          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .luna-autoplay-dialog-avatar img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .luna-autoplay-dialog-title {
+          color: white !important;
+          font-size: 1.25rem !important;
+          font-weight: 700 !important;
+          margin: 0 !important;
+        }
+
+        .luna-autoplay-dialog-desc {
+          color: rgba(255, 255, 255, 0.9) !important;
+          font-size: 0.95rem !important;
+          line-height: 1.5 !important;
+          margin: 0 !important;
+        }
+
+        .luna-autoplay-dialog-footer {
+          display: flex;
+          gap: 0.75rem;
+          margin-top: 1.25rem;
+          justify-content: center;
+        }
+
+        .luna-autoplay-dialog-btn-cancel {
+          flex: 1;
+          padding: 0.75rem 1.5rem !important;
+          background: rgba(255, 255, 255, 0.15) !important;
+          border: 1px solid rgba(255, 255, 255, 0.3) !important;
+          color: white !important;
+          border-radius: 12px !important;
+          font-weight: 600 !important;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .luna-autoplay-dialog-btn-cancel:hover {
+          background: rgba(255, 255, 255, 0.25) !important;
+        }
+
+        .luna-autoplay-dialog-btn-confirm {
+          flex: 1;
+          padding: 0.75rem 1.5rem !important;
+          background: white !important;
+          border: none !important;
+          color: #6366f1 !important;
+          border-radius: 12px !important;
+          font-weight: 600 !important;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .luna-autoplay-dialog-btn-confirm:hover {
+          background: rgba(255, 255, 255, 0.9) !important;
+          transform: translateY(-1px);
+        }
       `}</style>
       
       <div className="luna-settings">
@@ -619,6 +757,42 @@ export default function Settings() {
                 </div>
               </div>
 
+              <div className="luna-settings-card">
+                <h2 className="luna-settings-card-title">Erweiterte Funktionen</h2>
+                <p className="luna-settings-card-desc">
+                  Experimentelle Features, die dein Erlebnis mit Luna verbessern können.
+                </p>
+                
+                <div className="luna-settings-integration" data-testid="setting-autoplay">
+                  <div className="luna-settings-integration-info">
+                    <div className="luna-settings-integration-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                      </svg>
+                    </div>
+                    <div className="luna-settings-integration-text">
+                      <h3>Autoplay</h3>
+                      <p>Luna nutzt eine Playlist um Songs abzuspielen</p>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    <div className={`luna-settings-integration-status ${preferences?.autoplayEnabled === "true" ? "connected" : "disconnected"}`}>
+                      <span className={`luna-settings-status-dot ${preferences?.autoplayEnabled === "true" ? "connected" : "disconnected"}`} />
+                      {preferences?.autoplayEnabled === "true" ? "Aktiviert" : "Deaktiviert"}
+                    </div>
+                    <button
+                      type="button"
+                      className={`luna-settings-btn-secondary ${preferences?.autoplayEnabled === "true" ? "disconnect" : "connect"}`}
+                      onClick={handleAutoplayToggle}
+                      disabled={autoplayMutation.isPending}
+                      data-testid="button-toggle-autoplay"
+                    >
+                      {autoplayMutation.isPending ? "..." : (preferences?.autoplayEnabled === "true" ? "Deaktivieren" : "Aktivieren")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 className="luna-settings-btn"
@@ -640,6 +814,37 @@ export default function Settings() {
           )}
         </main>
       </div>
+      
+      <AlertDialog open={showAutoplayDialog} onOpenChange={setShowAutoplayDialog}>
+        <AlertDialogContent className="luna-autoplay-dialog">
+          <AlertDialogHeader className="luna-autoplay-dialog-header">
+            <div className="luna-autoplay-dialog-avatar">
+              <img src={lunaAvatar} alt="Luna" />
+            </div>
+            <AlertDialogTitle className="luna-autoplay-dialog-title">
+              Autoplay aktivieren?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="luna-autoplay-dialog-desc">
+              Oh, du möchtest Autoplay aktivieren - das kann zu Fehlern führen. Möchtest du trotzdem?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="luna-autoplay-dialog-footer">
+            <AlertDialogCancel 
+              className="luna-autoplay-dialog-btn-cancel"
+              data-testid="button-autoplay-cancel"
+            >
+              Nein
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmAutoplayEnable}
+              className="luna-autoplay-dialog-btn-confirm"
+              data-testid="button-autoplay-confirm"
+            >
+              Ja
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

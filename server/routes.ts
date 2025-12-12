@@ -825,7 +825,7 @@ export async function registerRoutes(
     }
     
     try {
-      const { nickname, favoriteGenres, favoriteArtists, musicMood, setupCompleted } = req.body;
+      const { nickname, favoriteGenres, favoriteArtists, musicMood, setupCompleted, autoplayEnabled } = req.body;
       
       const validGenres = Array.isArray(favoriteGenres) 
         ? favoriteGenres.filter((g: unknown) => typeof g === 'string' && g.trim().length > 0).map((g: string) => g.trim())
@@ -836,13 +836,17 @@ export async function registerRoutes(
       
       const shouldMarkComplete = setupCompleted === true || setupCompleted === 'true';
       
+      // Get existing preferences to preserve fields not being updated
+      const existingPrefs = await storage.getUserPreferences(userId);
+      
       const prefs = await storage.upsertUserPreferences({
         userId,
-        nickname: typeof nickname === 'string' && nickname.trim() ? nickname.trim() : null,
-        favoriteGenres: validGenres && validGenres.length > 0 ? validGenres : null,
-        favoriteArtists: validArtists && validArtists.length > 0 ? validArtists : null,
-        musicMood: typeof musicMood === 'string' && musicMood.trim() ? musicMood.trim() : null,
-        setupCompleted: shouldMarkComplete ? new Date() : null,
+        nickname: typeof nickname === 'string' && nickname.trim() ? nickname.trim() : (existingPrefs?.nickname || null),
+        favoriteGenres: validGenres && validGenres.length > 0 ? validGenres : (existingPrefs?.favoriteGenres || null),
+        favoriteArtists: validArtists && validArtists.length > 0 ? validArtists : (existingPrefs?.favoriteArtists || null),
+        musicMood: typeof musicMood === 'string' && musicMood.trim() ? musicMood.trim() : (existingPrefs?.musicMood || null),
+        autoplayEnabled: typeof autoplayEnabled === 'string' ? autoplayEnabled : (existingPrefs?.autoplayEnabled || "false"),
+        setupCompleted: shouldMarkComplete ? new Date() : (existingPrefs?.setupCompleted || null),
       });
       res.json(prefs);
     } catch (error: any) {
