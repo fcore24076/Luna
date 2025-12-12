@@ -1,4 +1,4 @@
-import { Settings, Sparkles, Home, LogOut } from "lucide-react";
+import { Settings, Sparkles, Home, LogOut, Shield } from "lucide-react";
 
 export interface MenuItem {
   id: string;
@@ -26,6 +26,12 @@ export const menuItems: MenuItem[] = [
     label: "Was gibt's Neues?",
     path: "/whats-new",
     icon: Sparkles,
+  },
+  {
+    id: "datenschutz",
+    label: "Datenschutz",
+    path: "/datenschutz",
+    icon: Shield,
   },
   {
     id: "logout",

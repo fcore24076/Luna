@@ -8,6 +8,8 @@ import Home from "@/pages/home";
 import Setup from "@/pages/setup";
 import Settings from "@/pages/settings";
 import WhatsNew from "@/pages/whats-new";
+import Datenschutz from "@/pages/datenschutz";
+import { CookieBanner } from "@/components/cookie-banner";
 
 function Router() {
   return (
@@ -16,6 +18,7 @@ function Router() {
       <Route path="/setup" component={Setup} />
       <Route path="/settings" component={Settings} />
       <Route path="/whats-new" component={WhatsNew} />
+      <Route path="/datenschutz" component={Datenschutz} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -27,6 +30,7 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router />
+        <CookieBanner />
       </TooltipProvider>
     </QueryClientProvider>
   );
