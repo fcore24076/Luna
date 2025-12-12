@@ -17,6 +17,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+interface CalendarEventInfo {
+  name: string;
+  date: string;
+  time: string;
+  link: string;
+}
+
 interface Message {
   id: number;
   role: "user" | "assistant";
@@ -24,6 +31,8 @@ interface Message {
   timestamp?: string;
   albumCover?: string;
   trackInfo?: { name: string; artist: string };
+  usedCalendar?: boolean;
+  calendarEvent?: CalendarEventInfo;
 }
 
 interface ChatResponse {
@@ -32,6 +41,8 @@ interface ChatResponse {
   executedActions: string[];
   actionExecuted: boolean;
   actionError: string | null;
+  usedCalendar?: boolean;
+  calendarEvent?: CalendarEventInfo;
 }
 
 interface DbChatMessage {
@@ -166,6 +177,8 @@ export function Chatbot() {
           role: "assistant",
           content: data.response,
           timestamp: "Jetzt",
+          usedCalendar: data.usedCalendar,
+          calendarEvent: data.calendarEvent,
         },
       ]);
       
@@ -482,6 +495,80 @@ export function Chatbot() {
           margin-top: 0.4rem;
           text-align: right;
           opacity: 0.8;
+        }
+        
+        .luna-message-content {
+          display: flex;
+          align-items: flex-start;
+          gap: 0.5rem;
+        }
+        
+        .luna-calendar-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          color: #4285f4;
+          flex-shrink: 0;
+          margin-top: 2px;
+        }
+        
+        .luna-calendar-event-card {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          margin-top: 0.75rem;
+          padding: 0.75rem 1rem;
+          background: rgba(66, 133, 244, 0.15);
+          border: 1px solid rgba(66, 133, 244, 0.3);
+          border-radius: 8px;
+          text-decoration: none;
+          color: inherit;
+          transition: all 0.2s ease;
+        }
+        
+        .luna-calendar-event-card:hover {
+          background: rgba(66, 133, 244, 0.25);
+          border-color: rgba(66, 133, 244, 0.5);
+        }
+        
+        .luna-calendar-event-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #4285f4;
+          flex-shrink: 0;
+        }
+        
+        .luna-calendar-event-info {
+          display: flex;
+          flex-direction: column;
+          flex: 1;
+          min-width: 0;
+        }
+        
+        .luna-calendar-event-name {
+          font-weight: 600;
+          font-size: 0.9rem;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        
+        .luna-calendar-event-datetime {
+          font-size: 0.8rem;
+          color: var(--text-light);
+          opacity: 0.9;
+        }
+        
+        .luna-calendar-event-arrow {
+          color: var(--text-light);
+          flex-shrink: 0;
+          opacity: 0.6;
+        }
+        
+        .luna-calendar-event-card:hover .luna-calendar-event-arrow {
+          opacity: 1;
+          transform: translateX(2px);
         }
         
         .luna-typing {
@@ -938,7 +1025,45 @@ export function Chatbot() {
                     </div>
                   )}
                   <div className="luna-message-bubble" data-testid={`message-${msg.role}-${msg.id}`}>
-                    {msg.content}
+                    <div className="luna-message-content">
+                      {msg.usedCalendar && (
+                        <span className="luna-calendar-icon" title="Kalender-Aktion">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                        </span>
+                      )}
+                      <span>{msg.content}</span>
+                    </div>
+                    {msg.calendarEvent && (
+                      <a 
+                        href={msg.calendarEvent.link} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="luna-calendar-event-card"
+                        data-testid={`calendar-event-${msg.id}`}
+                      >
+                        <div className="luna-calendar-event-icon">
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                        </div>
+                        <div className="luna-calendar-event-info">
+                          <span className="luna-calendar-event-name">{msg.calendarEvent.name}</span>
+                          <span className="luna-calendar-event-datetime">{msg.calendarEvent.date} um {msg.calendarEvent.time}</span>
+                        </div>
+                        <svg className="luna-calendar-event-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                          <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                      </a>
+                    )}
                   </div>
                   <div className="luna-message-time">{msg.timestamp}</div>
                 </div>

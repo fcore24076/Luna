@@ -8,6 +8,22 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.4.0",
+    date: "2025-12-12",
+    title: "Google Kalender Integration",
+    description: "Luna kann jetzt deinen Google Kalender verwalten - Termine anzeigen, suchen und erstellen!",
+    changes: [
+      "Google Kalender verbinden in den Einstellungen",
+      "Frag Luna nach deinen heutigen Terminen",
+      "Lass dir kommende Termine anzeigen",
+      "Erstelle neue Termine per Sprachbefehl oder Chat",
+      "Suche nach bestimmten Terminen",
+      "Luna kennt jetzt immer das aktuelle Datum und die Uhrzeit",
+      "Kalender-Symbol bei Kalender-Aktionen im Chat",
+      "Termin-Details mit Link zum Google Kalender bei neuen Terminen",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2025-12-11",
     title: "Design Update",

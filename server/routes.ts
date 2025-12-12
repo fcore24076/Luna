@@ -927,6 +927,8 @@ export async function registerRoutes(
       const executedActions: string[] = [];
       let actionError: string | null = null;
       let finalResponse = response;
+      let usedCalendar = false;
+      let calendarEvent: { name: string; date: string; time: string; link: string } | null = null;
       
       for (const toolCall of toolCalls) {
         try {
@@ -970,6 +972,7 @@ export async function registerRoutes(
               }
               break;
             case "calendar_get_today":
+              usedCalendar = true;
               if (await isGoogleCalendarConnected(userId)) {
                 const todayEvents = await getTodayEvents(userId);
                 executedActions.push("calendar_get_today");
@@ -987,6 +990,7 @@ export async function registerRoutes(
               }
               break;
             case "calendar_get_upcoming":
+              usedCalendar = true;
               if (await isGoogleCalendarConnected(userId)) {
                 const days = toolCall.args?.days || 7;
                 const upcomingEvents = await getUpcomingEvents(userId, days);
@@ -1007,6 +1011,7 @@ export async function registerRoutes(
               }
               break;
             case "calendar_create_event":
+              usedCalendar = true;
               if (await isGoogleCalendarConnected(userId)) {
                 const args = toolCall.args;
                 if (args?.summary && args?.start_date && args?.start_time) {
@@ -1022,7 +1027,7 @@ export async function registerRoutes(
                     endDateTime = endDate.toISOString().slice(0, 19);
                   }
                   
-                  await createCalendarEvent(userId, {
+                  const createdEvent = await createCalendarEvent(userId, {
                     summary: args.summary,
                     description: args.description,
                     location: args.location,
@@ -1031,15 +1036,24 @@ export async function registerRoutes(
                   });
                   executedActions.push("calendar_create_event");
                   const dateObj = new Date(startDateTime);
-                  const dateStr = dateObj.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
-                  const timeStr = dateObj.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+                  const dateStr = dateObj.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" });
+                  const timeStr = dateObj.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
                   finalResponse = `Termin "${args.summary}" wurde für ${dateStr} um ${timeStr} erstellt!`;
+                  
+                  // Set calendar event info for frontend display
+                  calendarEvent = {
+                    name: args.summary,
+                    date: dateStr,
+                    time: timeStr,
+                    link: createdEvent?.htmlLink || `https://calendar.google.com`,
+                  };
                 }
               } else {
                 finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
               }
               break;
             case "calendar_search":
+              usedCalendar = true;
               if (await isGoogleCalendarConnected(userId)) {
                 const searchQuery = toolCall.args?.query;
                 if (searchQuery) {
@@ -1082,6 +1096,8 @@ export async function registerRoutes(
         executedActions,
         actionExecuted: executedActions.length > 0,
         actionError,
+        usedCalendar,
+        calendarEvent,
       });
     } catch (error: any) {
       console.error("Chat error:", error.message);
