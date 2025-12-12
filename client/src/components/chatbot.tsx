@@ -522,7 +522,7 @@ export function Chatbot() {
           z-index: 10;
           margin-top: auto;
           background: transparent;
-          padding-left: max(5rem, calc(1.5rem + env(safe-area-inset-left, 0px)));
+          position: relative;
         }
         
         .luna-input-wrapper {
@@ -536,7 +536,7 @@ export function Chatbot() {
           padding-right: 0.75rem;
           padding-left: 0.75rem;
           transition: border-color 0.3s ease;
-          width: 100%;
+          margin-left: 56px;
           box-sizing: border-box;
         }
         
@@ -583,9 +583,8 @@ export function Chatbot() {
         
         .luna-btn-mic {
           position: absolute;
-          left: -56px;
-          top: 50%;
-          transform: translateY(-50%);
+          left: 1.5rem;
+          bottom: 1rem;
           background: var(--secondary-color);
           color: var(--primary-color);
         }
@@ -664,7 +663,7 @@ export function Chatbot() {
           .luna-input-container {
             padding: 0.8rem 1rem;
             padding-bottom: max(0.8rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
-            padding-left: max(4.5rem, calc(1rem + env(safe-area-inset-left, 0px)));
+            padding-left: max(1rem, env(safe-area-inset-left, 0px));
             padding-right: max(1rem, env(safe-area-inset-right, 0px));
           }
           
@@ -676,7 +675,12 @@ export function Chatbot() {
           }
           
           .luna-btn-mic {
-            left: -48px;
+            left: 1rem;
+            bottom: 0.8rem;
+          }
+          
+          .luna-input-wrapper {
+            margin-left: 48px;
           }
         }
         
@@ -1016,6 +1020,22 @@ export function Chatbot() {
           )}
           
           <div className="luna-input-container">
+            {hasSpeechSupport && (
+              <button
+                type="button"
+                onClick={startListening}
+                disabled={chatMutation.isPending}
+                className={`luna-btn-mic ${isListening ? 'recording' : ''}`}
+                data-testid="button-voice-input"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+              </button>
+            )}
             <form onSubmit={handleSubmit} className="luna-input-wrapper">
               <input
                 ref={inputRef}
@@ -1049,23 +1069,6 @@ export function Chatbot() {
                 >
                   <img src={spotifyLogo} alt="Spotify" />
                 </button>
-                
-                {hasSpeechSupport && (
-                  <button
-                    type="button"
-                    onClick={startListening}
-                    disabled={chatMutation.isPending}
-                    className={`luna-btn-mic ${isListening ? 'recording' : ''}`}
-                    data-testid="button-voice-input"
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                      <line x1="12" y1="19" x2="12" y2="23"></line>
-                      <line x1="8" y1="23" x2="16" y2="23"></line>
-                    </svg>
-                  </button>
-                )}
               </div>
             </form>
           </div>
