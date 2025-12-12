@@ -49,6 +49,7 @@ export const userPreferences = pgTable("user_preferences", {
   favoriteGenres: text("favorite_genres").array(),
   favoriteArtists: text("favorite_artists").array(),
   musicMood: varchar("music_mood"),
+  autoplayEnabled: text("autoplay_enabled").default("false"),
   setupCompleted: timestamp("setup_completed"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

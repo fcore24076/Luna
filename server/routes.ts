@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { randomBytes } from "crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchTracks } from "./spotify";
+import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchAndPlayTrackWithAutoplay, searchTracks } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import { 
   getGoogleCalendarAuthUrl, 
@@ -954,7 +954,13 @@ export async function registerRoutes(
                 const query = toolCall.args.artist_name 
                   ? `${toolCall.args.song_name} ${toolCall.args.artist_name}`
                   : toolCall.args.song_name;
-                const result = await searchAndPlayTrack(userId, query);
+                
+                // Prüfe ob Autoplay aktiviert ist
+                const autoplayEnabled = userPrefs?.autoplayEnabled === "true";
+                const result = autoplayEnabled 
+                  ? await searchAndPlayTrackWithAutoplay(userId, query)
+                  : await searchAndPlayTrack(userId, query);
+                  
                 executedActions.push("play_song");
                 finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
               }
