@@ -1,12 +1,116 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { randomBytes } from "crypto";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchTracks } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
 import type { NowPlayingResponse } from "@shared/types";
 import type { UserPreferences } from "@shared/schema";
 import { Groq } from 'groq-sdk';
+
+const userConnections = new Map<string, Set<WebSocket>>();
+const wsTokens = new Map<string, { userId: string; expires: number }>();
+
+function generateWsToken(userId: string): string {
+  const token = randomBytes(32).toString('hex');
+  wsTokens.set(token, { userId, expires: Date.now() + 60000 });
+  return token;
+}
+
+function validateWsToken(token: string): string | null {
+  const data = wsTokens.get(token);
+  if (!data) return null;
+  if (Date.now() > data.expires) {
+    wsTokens.delete(token);
+    return null;
+  }
+  wsTokens.delete(token);
+  return data.userId;
+}
+
+function broadcastToUser(userId: string, data: any) {
+  const connections = userConnections.get(userId);
+  if (connections) {
+    const message = JSON.stringify(data);
+    connections.forEach(ws => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(message);
+      }
+    });
+  }
+}
+
+async function fetchAndBroadcastNowPlaying(userId: string, force: boolean = false) {
+  try {
+    if (!(await isSpotifyAuthenticated(userId))) return;
+    
+    const spotify = await getSpotifyClient(userId);
+    const playbackState = await spotify.player.getCurrentlyPlayingTrack();
+    
+    let response: NowPlayingResponse;
+    
+    if (!playbackState || !playbackState.item || playbackState.currently_playing_type !== 'track') {
+      response = {
+        isPlaying: false,
+        track: null,
+        progress_ms: null,
+        timestamp: Date.now(),
+      };
+    } else {
+      const track = playbackState.item as any;
+      response = {
+        isPlaying: playbackState.is_playing,
+        track: {
+          id: track.id,
+          name: track.name,
+          artists: track.artists.map((artist: any) => ({
+            id: artist.id,
+            name: artist.name,
+            external_urls: artist.external_urls,
+          })),
+          album: {
+            id: track.album.id,
+            name: track.album.name,
+            images: track.album.images,
+            external_urls: track.album.external_urls,
+          },
+          duration_ms: track.duration_ms,
+          external_urls: track.external_urls,
+        },
+        progress_ms: playbackState.progress_ms,
+        timestamp: Date.now(),
+      };
+    }
+    
+    broadcastToUser(userId, { type: 'now-playing', data: response });
+  } catch (error: any) {
+    console.error(`WebSocket poll error for ${userId}:`, error.message);
+  }
+}
+
+const pollingIntervals = new Map<string, NodeJS.Timeout>();
+
+function startPollingForUser(userId: string) {
+  if (pollingIntervals.has(userId)) return;
+  
+  fetchAndBroadcastNowPlaying(userId);
+  
+  const interval = setInterval(() => {
+    if (userConnections.has(userId) && userConnections.get(userId)!.size > 0) {
+      fetchAndBroadcastNowPlaying(userId);
+    } else {
+      clearInterval(interval);
+      pollingIntervals.delete(userId);
+    }
+  }, 3000);
+  
+  pollingIntervals.set(userId, interval);
+}
+
+function triggerRefreshForUser(userId: string) {
+  fetchAndBroadcastNowPlaying(userId, true);
+}
 
 declare module 'express-session' {
   interface SessionData {
@@ -253,6 +357,64 @@ export async function registerRoutes(
   // Setup Replit Auth
   await setupAuth(app);
   
+  // Setup WebSocket server for real-time updates
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  wss.on('connection', (ws, req) => {
+    let userId: string | null = null;
+    let authenticated = false;
+    
+    ws.on('message', async (message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        
+        if (data.type === 'auth' && data.token) {
+          const validatedUserId = validateWsToken(data.token);
+          
+          if (!validatedUserId) {
+            ws.send(JSON.stringify({ type: 'error', message: 'Invalid or expired token' }));
+            ws.close();
+            return;
+          }
+          
+          userId = validatedUserId;
+          authenticated = true;
+          
+          if (!userConnections.has(userId)) {
+            userConnections.set(userId, new Set());
+          }
+          userConnections.get(userId)!.add(ws);
+          
+          ws.send(JSON.stringify({ type: 'connected', userId }));
+          
+          startPollingForUser(userId);
+        }
+        
+        if (data.type === 'refresh' && authenticated && userId) {
+          triggerRefreshForUser(userId);
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+    
+    ws.on('close', () => {
+      if (userId) {
+        const connections = userConnections.get(userId);
+        if (connections) {
+          connections.delete(ws);
+          if (connections.size === 0) {
+            userConnections.delete(userId);
+          }
+        }
+      }
+    });
+    
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+    });
+  });
+  
   // Replit Auth user endpoint
   app.get('/api/auth/replit-user', isReplitAuthenticated, async (req: any, res) => {
     try {
@@ -263,6 +425,16 @@ export async function registerRoutes(
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
+  });
+  
+  // WebSocket token endpoint (for secure WebSocket auth)
+  app.get('/api/ws-token', isReplitAuthenticated, async (req: any, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    const token = generateWsToken(userId);
+    res.json({ token });
   });
   
   // Spotify Auth status endpoint (per-user)
@@ -422,6 +594,7 @@ export async function registerRoutes(
     }
     try {
       await spotifyApiRequest(userId, "/play", "PUT");
+      setTimeout(() => triggerRefreshForUser(userId), 500);
       res.json({ success: true });
     } catch (error: any) {
       console.error("Play error:", error.message);
@@ -437,6 +610,7 @@ export async function registerRoutes(
     }
     try {
       await spotifyApiRequest(userId, "/pause", "PUT");
+      setTimeout(() => triggerRefreshForUser(userId), 500);
       res.json({ success: true });
     } catch (error: any) {
       console.error("Pause error:", error.message);
@@ -452,6 +626,7 @@ export async function registerRoutes(
     }
     try {
       await spotifyApiRequest(userId, "/next", "POST");
+      setTimeout(() => triggerRefreshForUser(userId), 500);
       res.json({ success: true });
     } catch (error: any) {
       console.error("Next error:", error.message);
@@ -467,6 +642,7 @@ export async function registerRoutes(
     }
     try {
       await spotifyApiRequest(userId, "/previous", "POST");
+      setTimeout(() => triggerRefreshForUser(userId), 500);
       res.json({ success: true });
     } catch (error: any) {
       console.error("Previous error:", error.message);

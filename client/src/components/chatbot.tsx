@@ -514,6 +514,9 @@ export function Chatbot() {
         
         .luna-input-container {
           padding: 1rem 1.5rem;
+          padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+          padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+          padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
           position: sticky;
           bottom: 0;
           z-index: 10;
@@ -637,10 +640,14 @@ export function Chatbot() {
         @media (max-width: 768px) {
           .luna-header {
             padding: 0.8rem 1rem;
+            padding-left: max(1rem, env(safe-area-inset-left, 0px));
+            padding-right: max(1rem, env(safe-area-inset-right, 0px));
           }
           
           .luna-messages {
             padding: 1.2rem;
+            padding-left: max(1.2rem, env(safe-area-inset-left, 0px));
+            padding-right: max(1.2rem, env(safe-area-inset-right, 0px));
             gap: 1.2rem;
           }
           
@@ -650,6 +657,9 @@ export function Chatbot() {
           
           .luna-input-container {
             padding: 0.8rem 1rem;
+            padding-bottom: max(0.8rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+            padding-left: max(1rem, env(safe-area-inset-left, 0px));
+            padding-right: max(1rem, env(safe-area-inset-right, 0px));
           }
           
           .luna-btn-mic,
@@ -672,6 +682,8 @@ export function Chatbot() {
           
           .luna-messages {
             padding: 1rem;
+            padding-left: max(1rem, env(safe-area-inset-left, 0px));
+            padding-right: max(1rem, env(safe-area-inset-right, 0px));
             gap: 1rem;
           }
           
@@ -705,6 +717,13 @@ export function Chatbot() {
           .luna-header-spacer {
             width: 36px;
             height: 36px;
+          }
+          
+          .luna-input-container {
+            padding: 0.6rem 0.75rem;
+            padding-bottom: max(0.6rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+            padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+            padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
           }
         }
         

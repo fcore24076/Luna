@@ -11,6 +11,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Chatbot } from "@/components/chatbot";
 import { useAuth } from "@/hooks/useAuth";
 import { HamburgerMenu } from "@/components/hamburger-menu";
+import { useSpotifyWebSocket } from "@/hooks/use-spotify-websocket";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 import type { NowPlayingResponse } from "@shared/types";
 
@@ -272,10 +273,14 @@ export default function Home() {
     enabled: isAuthenticated,
   });
 
+  const spotifyEnabled = isAuthenticated && spotifyStatus?.authenticated === true;
+  
+  const { isConnected, requestRefresh } = useSpotifyWebSocket(spotifyEnabled);
+
   const { data, isLoading, error } = useQuery<NowPlayingResponse>({
     queryKey: ['/api/now-playing'],
-    refetchInterval: 5000,
-    enabled: isAuthenticated && spotifyStatus?.authenticated === true,
+    refetchInterval: isConnected ? false : 5000,
+    enabled: spotifyEnabled,
   });
 
   useEffect(() => {
