@@ -20,6 +20,9 @@ import {
 } from "./googleCalendar";
 import type { NowPlayingResponse } from "@shared/types";
 import type { UserPreferences } from "@shared/schema";
+import { oauthStates } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { Groq } from 'groq-sdk';
 
 const userConnections = new Map<string, Set<WebSocket>>();
@@ -1090,15 +1093,15 @@ export async function registerRoutes(
   });
   
   // Initiate Google Calendar OAuth flow
-  app.get("/api/google-calendar/connect", isReplitAuthenticated, (req, res) => {
+  app.get("/api/google-calendar/connect", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);
     if (!userId) {
       return res.status(401).json({ error: "not_authenticated" });
     }
     
-    // Generate state for CSRF protection
+    // Generate state for CSRF protection - store in database for cross-domain compatibility
     const state = randomBytes(16).toString('hex');
-    req.session.googleCalendarOAuthState = state;
+    await db.insert(oauthStates).values({ state, userId }).onConflictDoNothing();
     
     const host = req.get('host') || 'localhost:5000';
     const authUrl = getGoogleCalendarAuthUrl(host, state);
@@ -1119,24 +1122,21 @@ export async function registerRoutes(
       return res.redirect('/settings?error=no_code');
     }
     
-    // Verify Replit authentication first
-    if (!req.isAuthenticated || !req.isAuthenticated()) {
-      return res.redirect('/settings?error=not_authenticated');
+    if (!state) {
+      return res.redirect('/settings?error=missing_state');
     }
     
-    // Verify state (CSRF protection)
-    const expectedState = req.session.googleCalendarOAuthState;
-    if (!state || state !== expectedState) {
+    // Verify state from database (works across domains)
+    const [storedState] = await db.select().from(oauthStates).where(eq(oauthStates.state, state));
+    
+    if (!storedState) {
       return res.redirect('/settings?error=invalid_state');
     }
     
-    // Clear state immediately
-    delete req.session.googleCalendarOAuthState;
+    // Delete state immediately after validation
+    await db.delete(oauthStates).where(eq(oauthStates.state, state));
     
-    const userId = getUserId(req);
-    if (!userId) {
-      return res.redirect('/settings?error=not_authenticated');
-    }
+    const userId = storedState.userId;
     
     try {
       const host = req.get('host') || 'localhost:5000';

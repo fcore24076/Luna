@@ -63,6 +63,13 @@ export const googleCalendarTokens = pgTable("google_calendar_tokens", {
   email: varchar("email"),
 });
 
+// OAuth state storage for cross-domain OAuth flows
+export const oauthStates = pgTable("oauth_states", {
+  state: varchar("state").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type SpotifyToken = typeof spotifyTokens.$inferSelect;
