@@ -1,9 +1,19 @@
 import { useState, useRef, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { HamburgerMenu } from "@/components/hamburger-menu";
+import { useAuth } from "@/hooks/useAuth";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
+
+interface UserPreferences {
+  userId: string;
+  setupCompleted: string | null;
+  nickname?: string | null;
+  favoriteGenres?: string[] | null;
+  favoriteArtists?: string[] | null;
+  musicMood?: string | null;
+}
 
 interface SetupMessage {
   id: string;
@@ -30,6 +40,7 @@ const SETUP_QUESTIONS = [
 
 export default function Setup() {
   const [, navigate] = useLocation();
+  const { isLoading: authLoading, isAuthenticated } = useAuth();
   const [messages, setMessages] = useState<SetupMessage[]>([]);
   const [input, setInput] = useState("");
   const [setupState, setSetupState] = useState<SetupState>({
@@ -40,8 +51,20 @@ export default function Setup() {
     musicMood: "",
   });
   const [isTyping, setIsTyping] = useState(false);
+  const [setupJustCompleted, setSetupJustCompleted] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const { data: preferences, isLoading: prefsLoading } = useQuery<UserPreferences>({
+    queryKey: ['/api/user/preferences'],
+    enabled: isAuthenticated,
+  });
+
+  useEffect(() => {
+    if (!authLoading && !prefsLoading && preferences?.setupCompleted && !setupJustCompleted) {
+      navigate("/");
+    }
+  }, [authLoading, prefsLoading, preferences, navigate, setupJustCompleted]);
 
   const saveMutation = useMutation({
     mutationFn: async (data: Partial<SetupState>) => {
@@ -53,8 +76,9 @@ export default function Setup() {
         setupCompleted: true,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user/preferences"] });
+    onSuccess: (response) => {
+      setSetupJustCompleted(true);
+      queryClient.setQueryData(["/api/user/preferences"], response);
       setTimeout(() => {
         navigate("/");
       }, 2000);
