@@ -536,7 +536,7 @@ export function Chatbot() {
           padding-right: 0.75rem;
           padding-left: 0.75rem;
           transition: border-color 0.3s ease;
-          margin-left: 56px;
+          width: 100%;
           box-sizing: border-box;
         }
         
@@ -584,7 +584,7 @@ export function Chatbot() {
         .luna-btn-mic {
           position: absolute;
           left: 1.5rem;
-          bottom: 1rem;
+          bottom: calc(54px + 1rem);
           background: var(--secondary-color);
           color: var(--primary-color);
         }
@@ -676,11 +676,7 @@ export function Chatbot() {
           
           .luna-btn-mic {
             left: 1rem;
-            bottom: 0.8rem;
-          }
-          
-          .luna-input-wrapper {
-            margin-left: 48px;
+            bottom: calc(38px + 0.8rem);
           }
         }
         
