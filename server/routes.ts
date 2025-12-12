@@ -1276,5 +1276,29 @@ export async function registerRoutes(
     }
   });
 
+  // Contact form - public endpoint (no auth required)
+  app.post("/api/contact", async (req, res) => {
+    const { name, email } = req.body;
+    
+    if (!name || !email) {
+      return res.status(400).json({ error: "Name und E-Mail sind erforderlich" });
+    }
+    
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: "Ungueltige E-Mail-Adresse" });
+    }
+    
+    try {
+      const { sendContactEmail } = await import("./resend");
+      await sendContactEmail(name, email);
+      res.json({ success: true, message: "Nachricht erfolgreich gesendet" });
+    } catch (error: any) {
+      console.error("Contact form error:", error.message);
+      res.status(500).json({ error: "Fehler beim Senden der Nachricht" });
+    }
+  });
+
   return httpServer;
 }

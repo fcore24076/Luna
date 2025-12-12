@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
-import { useEffect } from "react";
-import { Music, Pause, Play, SkipBack, SkipForward, LogIn, MessageCircle, Headphones, Sparkles, User } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Music, Pause, Play, SkipBack, SkipForward, LogIn, MessageCircle, Headphones, Sparkles, User, Mail, Send, CheckCircle, Loader2 } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -152,20 +152,145 @@ function LandingPage() {
                   <p className="text-white/70 text-sm md:text-base max-w-lg" data-testid="text-developer-bio">
                     Ich habe Luna entwickelt, um Musikliebhabern eine einfache Moeglichkeit zu geben, 
                     ihre aktuell gehoerte Musik zu sehen und mit KI-Unterstuetzung mehr ueber ihre 
-                    Lieblingsmusik zu erfahren. Luna ist ein Prototyp und aktuell nur für ausgewählte Tester verfügbar. 
+                    Lieblingsmusik zu erfahren. Luna ist ein Prototyp und aktuell nur fuer ausgewaehlte Tester verfuegbar. 
                   </p>
                 </div>
               </div>
             </section>
+
+            <ContactForm />
 
           </div>
         </main>
 
         <footer className="text-center py-6 text-white/50 text-sm">
           <p>Luna - Ein Projekt von Florian Buschmeier</p>
+          <p className="mt-1">Kontakt: fcore2407@gmail.com</p>
         </footer>
       </div>
     </div>
+  );
+}
+
+function ContactForm() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatus("loading");
+    setErrorMessage("");
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Fehler beim Senden");
+      }
+
+      setStatus("success");
+      setName("");
+      setEmail("");
+    } catch (error: any) {
+      setStatus("error");
+      setErrorMessage(error.message || "Ein Fehler ist aufgetreten");
+    }
+  };
+
+  if (status === "success") {
+    return (
+      <section className="bg-white/10 backdrop-blur-md rounded-lg p-6 md:p-8 border border-white/10">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-full bg-green-500/20 flex items-center justify-center">
+            <CheckCircle className="w-8 h-8 text-green-400" />
+          </div>
+          <h3 className="text-white font-bold text-xl">Vielen Dank!</h3>
+          <p className="text-white/70">
+            Deine Anmeldung wurde erfolgreich gesendet. Ich melde mich bei dir, sobald Luna fuer dich freigeschaltet wird.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="bg-white/10 backdrop-blur-md rounded-lg p-6 md:p-8 border border-white/10">
+      <div className="space-y-6">
+        <div className="text-center space-y-2">
+          <div className="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center">
+            <Mail className="w-6 h-6 text-white" />
+          </div>
+          <h3 className="text-white font-bold text-xl">Interesse an Luna?</h3>
+          <p className="text-white/70 text-sm">
+            Melde dich an und ich informiere dich, sobald Luna fuer dich verfuegbar ist.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-md mx-auto">
+          <div className="space-y-2">
+            <label htmlFor="name" className="text-white/80 text-sm font-medium">
+              Dein Name
+            </label>
+            <input
+              type="text"
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Max Mustermann"
+              required
+              className="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-white/50 transition-colors"
+              data-testid="input-contact-name"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="email" className="text-white/80 text-sm font-medium">
+              E-Mail-Adresse (am besten die von Spotify)
+            </label>
+            <input
+              type="email"
+              id="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="deine@email.de"
+              required
+              className="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-white/50 transition-colors"
+              data-testid="input-contact-email"
+            />
+          </div>
+
+          {status === "error" && (
+            <p className="text-red-400 text-sm text-center">{errorMessage}</p>
+          )}
+
+          <Button
+            type="submit"
+            disabled={status === "loading"}
+            className="w-full bg-white text-black hover:bg-white/90 font-semibold py-3"
+            data-testid="button-contact-submit"
+          >
+            {status === "loading" ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Wird gesendet...
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4 mr-2" />
+                Anmelden
+              </>
+            )}
+          </Button>
+        </form>
+      </div>
+    </section>
   );
 }
 

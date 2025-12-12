@@ -24,7 +24,8 @@ export default function Datenschutz() {
           </p>
           <div className="bg-muted/50 p-4 rounded-md text-muted-foreground">
             <p className="font-medium text-foreground">Luna Music App</p>
-            <p>E-Mail: kontakt@luna-music.app</p>
+            <p>Florian Buschmeier</p>
+            <p>E-Mail: fcore2407@gmail.com</p>
             <p className="mt-2 text-sm">
               Bei Fragen zum Datenschutz können Sie uns jederzeit unter der oben genannten E-Mail-Adresse kontaktieren.
             </p>
