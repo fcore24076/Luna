@@ -1004,6 +1004,7 @@ export async function registerRoutes(
               }
               break;
             case "add_to_queue":
+              console.log("add_to_queue args:", JSON.stringify(toolCall.args));
               if (toolCall.args?.song_name) {
                 const query = toolCall.args.artist_name 
                   ? `${toolCall.args.song_name} ${toolCall.args.artist_name}`
@@ -1011,6 +1012,8 @@ export async function registerRoutes(
                 const result = await addToQueue(userId, query);
                 executedActions.push("add_to_queue");
                 finalResponse = `"${result.trackName}" von ${result.artistName} wurde zur Warteschlange hinzugefügt!`;
+              } else {
+                console.log("add_to_queue: song_name missing in args");
               }
               break;
             case "calendar_get_today":
