@@ -293,7 +293,26 @@ export async function addToQueue(userId: string, query: string): Promise<{ track
     throw new Error('Kein Song gefunden');
   }
   
-  const queueResponse = await fetch(`https://api.spotify.com/v1/me/player/queue?uri=${encodeURIComponent(track.uri)}`, {
+  // Hole aktives Gerät für zuverlässigere Queue-Operation
+  const devicesResponse = await fetch('https://api.spotify.com/v1/me/player/devices', {
+    headers: { 'Authorization': `Bearer ${tokenData!.accessToken}` }
+  });
+  
+  let deviceId = '';
+  if (devicesResponse.ok) {
+    const devicesData = await devicesResponse.json();
+    const activeDevice = devicesData.devices?.find((d: any) => d.is_active);
+    if (activeDevice) {
+      deviceId = activeDevice.id;
+    }
+  }
+  
+  // Queue mit device_id für Zuverlässigkeit
+  const queueUrl = deviceId 
+    ? `https://api.spotify.com/v1/me/player/queue?uri=${encodeURIComponent(track.uri)}&device_id=${deviceId}`
+    : `https://api.spotify.com/v1/me/player/queue?uri=${encodeURIComponent(track.uri)}`;
+    
+  const queueResponse = await fetch(queueUrl, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${tokenData!.accessToken}` }
   });
@@ -314,6 +333,10 @@ const LUNA_PLAYLIST_NAME = "Lunas Songs";
 
 // Cache für Playlist-IDs pro User (vermeidet wiederholte API-Aufrufe)
 const lunaPlaylistCache = new Map<string, string>();
+
+// Tracker für pending clear-Timeouts pro User (verhindert Race Conditions)
+const pendingClearTimers = new Map<string, { timer: NodeJS.Timeout; requestId: number }>();
+let globalRequestId = 0;
 
 async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Promise<string> {
   // Prüfe Cache zuerst
@@ -374,6 +397,17 @@ async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Pro
 }
 
 export async function searchAndPlayTrackWithAutoplay(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
+  // Generiere einzigartige Request-ID für diesen Aufruf
+  const thisRequestId = ++globalRequestId;
+  
+  // Lösche pending clear-Timer (neuer Request überschreibt alten)
+  const pending = pendingClearTimers.get(userId);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingClearTimers.delete(userId);
+    console.log(`[Autoplay] Cancelled pending clear for user ${userId}, new request ${thisRequestId}`);
+  }
+  
   let tokenData = await loadTokenFromDb(userId);
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
@@ -405,27 +439,21 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Kein Song gefunden');
   }
   
-  // Ersetze Playlist-Inhalt und starte Wiedergabe in einem Schritt
-  // PUT mit uris ersetzt den kompletten Inhalt der Playlist
-  const [replaceResponse] = await Promise.all([
-    fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
-      method: 'PUT',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ uris: [track.uri] })
-    })
-  ]);
+  // Füge Song zur Playlist hinzu (POST statt PUT, damit bestehende Songs bleiben)
+  const addResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ uris: [track.uri] })
+  });
   
-  if (!replaceResponse.ok) {
+  if (!addResponse.ok) {
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
-  // Kurze Verzögerung damit Spotify die Playlist aktualisieren kann
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  
-  // Starte die Playlist
+  // Starte die Playlist mit dem neuen Song (offset by URI)
   const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
     method: 'PUT',
     headers: {
@@ -434,7 +462,7 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     },
     body: JSON.stringify({
       context_uri: `spotify:playlist:${playlistId}`,
-      offset: { position: 0 }
+      offset: { uri: track.uri }  // Starte genau diesen Track
     })
   });
   
@@ -442,6 +470,47 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     const errorText = await playResponse.text();
     throw new Error(errorText || 'Wiedergabe fehlgeschlagen');
   }
+  
+  console.log(`[Autoplay] Playing ${track.name}, scheduling clear in 3s (request ${thisRequestId})`);
+  
+  // Plane das Leeren der Playlist 3 Sekunden nach Start
+  const clearTimer = setTimeout(async () => {
+    try {
+      // Prüfe ob dieser Timer noch aktuell ist
+      const currentPending = pendingClearTimers.get(userId);
+      if (!currentPending || currentPending.requestId !== thisRequestId) {
+        console.log(`[Autoplay] Clear cancelled - newer request exists`);
+        return;
+      }
+      
+      // Hole frischen Token für das Leeren
+      let freshToken = await loadTokenFromDb(userId);
+      if (!freshToken) return;
+      
+      if (Date.now() > freshToken.expiresAt - 300000) {
+        await refreshAccessToken(userId);
+        freshToken = await loadTokenFromDb(userId);
+      }
+      
+      // Leere die Playlist komplett
+      await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${freshToken!.accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ uris: [] })
+      });
+      
+      console.log(`[Autoplay] Playlist cleared for user ${userId}`);
+      pendingClearTimers.delete(userId);
+    } catch (err) {
+      console.error(`[Autoplay] Error clearing playlist:`, err);
+    }
+  }, 3000);
+  
+  // Speichere Timer-Referenz
+  pendingClearTimers.set(userId, { timer: clearTimer, requestId: thisRequestId });
   
   return {
     trackName: track.name,
