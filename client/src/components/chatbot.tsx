@@ -522,6 +522,7 @@ export function Chatbot() {
           z-index: 10;
           margin-top: auto;
           background: transparent;
+          padding-left: max(5rem, calc(1.5rem + env(safe-area-inset-left, 0px)));
         }
         
         .luna-input-wrapper {
@@ -533,6 +534,7 @@ export function Chatbot() {
           display: flex;
           align-items: center;
           padding-right: 0.75rem;
+          padding-left: 0.75rem;
           transition: border-color 0.3s ease;
           width: 100%;
           box-sizing: border-box;
@@ -580,6 +582,10 @@ export function Chatbot() {
         }
         
         .luna-btn-mic {
+          position: absolute;
+          left: -56px;
+          top: 50%;
+          transform: translateY(-50%);
           background: var(--secondary-color);
           color: var(--primary-color);
         }
@@ -658,7 +664,7 @@ export function Chatbot() {
           .luna-input-container {
             padding: 0.8rem 1rem;
             padding-bottom: max(0.8rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
-            padding-left: max(1rem, env(safe-area-inset-left, 0px));
+            padding-left: max(4.5rem, calc(1rem + env(safe-area-inset-left, 0px)));
             padding-right: max(1rem, env(safe-area-inset-right, 0px));
           }
           
@@ -667,6 +673,10 @@ export function Chatbot() {
             width: 38px;
             height: 38px;
             font-size: 1.1rem;
+          }
+          
+          .luna-btn-mic {
+            left: -48px;
           }
         }
         
