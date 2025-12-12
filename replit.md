@@ -37,6 +37,7 @@ Preferred communication style: Simple, everyday language (German).
   - `sessions` - Express session storage for Replit Auth
   - `users` - User profiles from Replit Auth (id, email, name, profile image)
   - `spotifyTokens` - Per-user Spotify OAuth tokens (userId as primary key)
+  - `googleCalendarTokens` - Per-user Google Calendar OAuth tokens (userId as primary key)
   - `chatMessages` - Per-user chat history (id, userId, role, content, createdAt)
 
 ### Spotify Integration
@@ -45,6 +46,20 @@ Preferred communication style: Simple, everyday language (German).
 - **Token Handling**: Automatic refresh when tokens expire, stored in `spotify_tokens` table
 - **Scopes**: `user-read-currently-playing`, `user-read-playback-state`, `user-read-recently-played`, `user-modify-playback-state`
 - **Real-Time Updates**: WebSocket connection for instant playback state changes (replaces polling)
+
+### Google Calendar Integration
+- **Authentication**: OAuth 2.0 with per-user token storage in database
+- **Token Storage**: `google_calendar_tokens` table (userId as primary key)
+- **Token Handling**: Automatic refresh when tokens expire
+- **Scopes**: `https://www.googleapis.com/auth/calendar.readonly`, `https://www.googleapis.com/auth/calendar.events`
+- **Environment Variables**: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- **Service File**: `server/googleCalendar.ts`
+- **Features**:
+  - View today's events
+  - View upcoming events (configurable days)
+  - Create new calendar events
+  - Search calendar events
+- **Luna AI Tools**: Calendar tools integrated for natural language commands (German)
 
 ### WebSocket System
 - **Authentication**: Token-based auth via `/api/ws-token` (one-time, expires in 60s)
@@ -94,7 +109,17 @@ Preferred communication style: Simple, everyday language (German).
 ### Chat
 - `GET /api/chat/history` - Get user's chat history from database
 - `DELETE /api/chat/history` - Clear user's chat history
-- `POST /api/chat` - AI chatbot for music control (saves messages to DB)
+- `POST /api/chat` - AI chatbot for music control and calendar management (saves messages to DB)
+
+### Google Calendar
+- `GET /api/google-calendar/status` - Check Google Calendar connection status
+- `GET /api/google-calendar/connect` - Initiate Google Calendar OAuth
+- `GET /api/google-calendar/callback` - Google Calendar OAuth callback
+- `POST /api/google-calendar/disconnect` - Disconnect Google Calendar
+- `GET /api/google-calendar/events/today` - Get today's calendar events
+- `GET /api/google-calendar/events/upcoming` - Get upcoming events (query: days)
+- `GET /api/google-calendar/events/search` - Search calendar events (query: q)
+- `POST /api/google-calendar/events` - Create a new calendar event
 
 ## External Dependencies
 

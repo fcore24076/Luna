@@ -4,6 +4,8 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { HamburgerMenu } from "@/components/hamburger-menu";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
+import { useEffect } from "react";
+import { useLocation } from "wouter";
 
 interface UserPreferences {
   userId: string;
@@ -12,6 +14,11 @@ interface UserPreferences {
   favoriteArtists: string[] | null;
   musicMood: string | null;
   setupCompleted: string | null;
+}
+
+interface GoogleCalendarStatus {
+  connected: boolean;
+  email?: string;
 }
 
 interface FormData {
@@ -23,10 +30,58 @@ interface FormData {
 
 export default function Settings() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   
   const { data: preferences, isLoading } = useQuery<UserPreferences>({
     queryKey: ["/api/user/preferences"],
   });
+
+  const { data: calendarStatus, isLoading: calendarLoading } = useQuery<GoogleCalendarStatus>({
+    queryKey: ["/api/google-calendar/status"],
+  });
+
+  const disconnectCalendarMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/google-calendar/disconnect");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/google-calendar/status"] });
+      toast({
+        title: "Getrennt",
+        description: "Google Kalender wurde erfolgreich getrennt.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Fehler",
+        description: "Google Kalender konnte nicht getrennt werden.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("google_calendar") === "connected") {
+      toast({
+        title: "Verbunden",
+        description: "Google Kalender wurde erfolgreich verbunden!",
+      });
+      window.history.replaceState({}, "", "/settings");
+      queryClient.invalidateQueries({ queryKey: ["/api/google-calendar/status"] });
+    } else if (params.get("error")) {
+      toast({
+        title: "Fehler",
+        description: `Verbindung fehlgeschlagen: ${params.get("error")}`,
+        variant: "destructive",
+      });
+      window.history.replaceState({}, "", "/settings");
+    }
+  }, [toast]);
+
+  const handleConnectCalendar = () => {
+    window.location.href = "/api/google-calendar/connect";
+  };
 
   const { register, handleSubmit, formState: { isDirty } } = useForm<FormData>({
     values: {
@@ -282,6 +337,115 @@ export default function Settings() {
           animation: spin 1s linear infinite;
         }
 
+        .luna-settings-integration {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          padding: 1rem;
+          background: var(--input-bg);
+          border: 1px solid var(--glass-border);
+          border-radius: 12px;
+        }
+
+        .luna-settings-integration-info {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+
+        .luna-settings-integration-icon {
+          width: 40px;
+          height: 40px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255, 255, 255, 0.1);
+          border-radius: 10px;
+        }
+
+        .luna-settings-integration-text h3 {
+          font-size: 0.95rem;
+          font-weight: 600;
+          color: var(--text-color);
+          margin: 0 0 0.25rem 0;
+        }
+
+        .luna-settings-integration-text p {
+          font-size: 0.8rem;
+          color: var(--text-muted);
+          margin: 0;
+        }
+
+        .luna-settings-integration-status {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          font-size: 0.8rem;
+        }
+
+        .luna-settings-integration-status.connected {
+          color: #22c55e;
+        }
+
+        .luna-settings-integration-status.disconnected {
+          color: var(--text-muted);
+        }
+
+        .luna-settings-status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+
+        .luna-settings-status-dot.connected {
+          background: #22c55e;
+        }
+
+        .luna-settings-status-dot.disconnected {
+          background: var(--text-muted);
+        }
+
+        .luna-settings-btn-secondary {
+          padding: 0.625rem 1rem;
+          background: transparent;
+          color: var(--text-color);
+          border: 1px solid var(--glass-border);
+          border-radius: 8px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          white-space: nowrap;
+        }
+
+        .luna-settings-btn-secondary:hover:not(:disabled) {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .luna-settings-btn-secondary.connect {
+          background: var(--primary-color);
+          border-color: var(--primary-color);
+        }
+
+        .luna-settings-btn-secondary.connect:hover:not(:disabled) {
+          background: var(--primary-light);
+        }
+
+        .luna-settings-btn-secondary.disconnect {
+          border-color: #ef4444;
+          color: #ef4444;
+        }
+
+        .luna-settings-btn-secondary.disconnect:hover:not(:disabled) {
+          background: rgba(239, 68, 68, 0.1);
+        }
+
+        .luna-settings-btn-secondary:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
         @media (max-width: 480px) {
           .luna-settings-header {
             padding: 0.8rem 1rem;
@@ -302,6 +466,16 @@ export default function Settings() {
           
           .luna-settings-main {
             padding: 1rem;
+          }
+
+          .luna-settings-integration {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.75rem;
+          }
+
+          .luna-settings-integration-info {
+            justify-content: space-between;
           }
         }
       `}</style>
@@ -383,6 +557,65 @@ export default function Settings() {
                     {...register("musicMood")}
                     data-testid="input-mood"
                   />
+                </div>
+              </div>
+
+              <div className="luna-settings-card">
+                <h2 className="luna-settings-card-title">Verbindungen</h2>
+                <p className="luna-settings-card-desc">
+                  Verbinde externe Dienste, damit Luna dir noch besser helfen kann.
+                </p>
+                
+                <div className="luna-settings-integration" data-testid="integration-google-calendar">
+                  <div className="luna-settings-integration-info">
+                    <div className="luna-settings-integration-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2"/>
+                        <line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" strokeWidth="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                        <line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                      </svg>
+                    </div>
+                    <div className="luna-settings-integration-text">
+                      <h3>Google Kalender</h3>
+                      {calendarLoading ? (
+                        <p>Wird geladen...</p>
+                      ) : calendarStatus?.connected ? (
+                        <p>{calendarStatus.email || "Verbunden"}</p>
+                      ) : (
+                        <p>Termine verwalten mit Luna</p>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    {!calendarLoading && (
+                      <div className={`luna-settings-integration-status ${calendarStatus?.connected ? "connected" : "disconnected"}`}>
+                        <span className={`luna-settings-status-dot ${calendarStatus?.connected ? "connected" : "disconnected"}`} />
+                        {calendarStatus?.connected ? "Verbunden" : "Nicht verbunden"}
+                      </div>
+                    )}
+                    {calendarStatus?.connected ? (
+                      <button
+                        type="button"
+                        className="luna-settings-btn-secondary disconnect"
+                        onClick={() => disconnectCalendarMutation.mutate()}
+                        disabled={disconnectCalendarMutation.isPending}
+                        data-testid="button-disconnect-calendar"
+                      >
+                        {disconnectCalendarMutation.isPending ? "..." : "Trennen"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="luna-settings-btn-secondary connect"
+                        onClick={handleConnectCalendar}
+                        disabled={calendarLoading}
+                        data-testid="button-connect-calendar"
+                      >
+                        Verbinden
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
