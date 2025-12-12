@@ -5,6 +5,19 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { getSpotifyClient, getAuthUrl, exchangeCodeForToken, isAuthenticated as isSpotifyAuthenticated, logout, spotifyApiRequest, searchAndPlayTrack, searchTracks } from "./spotify";
 import { setupAuth, isReplitAuthenticated } from "./replitAuth";
+import { 
+  getGoogleCalendarAuthUrl, 
+  exchangeGoogleCodeForToken, 
+  getGoogleCalendarStatus, 
+  disconnectGoogleCalendar,
+  isGoogleCalendarConnected,
+  listCalendarEvents,
+  createCalendarEvent,
+  getTodayEvents,
+  getUpcomingEvents,
+  type CalendarEvent,
+  type CreateEventParams
+} from "./googleCalendar";
 import type { NowPlayingResponse } from "@shared/types";
 import type { UserPreferences } from "@shared/schema";
 import { Groq } from 'groq-sdk';
@@ -115,6 +128,7 @@ function triggerRefreshForUser(userId: string) {
 declare module 'express-session' {
   interface SessionData {
     spotifyOAuthState?: string;
+    googleCalendarOAuthState?: string;
   }
 }
 
@@ -198,6 +212,92 @@ const spotifyTools = [
   }
 ];
 
+const calendarTools = [
+  {
+    type: "function",
+    function: {
+      name: "calendar_get_today",
+      description: "Zeigt alle Termine für heute an. Nutze diese Funktion wenn der Nutzer nach heutigen Terminen fragt, z.B. 'was steht heute an', 'welche Termine habe ich heute', 'was ist heute geplant'.",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "calendar_get_upcoming",
+      description: "Zeigt kommende Termine an. Nutze diese Funktion wenn der Nutzer nach zukünftigen Terminen fragt, z.B. 'was steht diese Woche an', 'welche Termine habe ich', 'zeig mir meine Termine'.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: {
+            type: "number",
+            description: "Anzahl der Tage für die Vorschau (Standard: 7)"
+          }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "calendar_create_event",
+      description: "Erstellt einen neuen Termin im Kalender. Nutze diese Funktion wenn der Nutzer einen Termin erstellen möchte, z.B. 'erstelle einen Termin', 'trag mir ein Meeting ein', 'plane einen Termin'.",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: {
+            type: "string",
+            description: "Der Titel/Name des Termins"
+          },
+          description: {
+            type: "string",
+            description: "Optionale Beschreibung des Termins"
+          },
+          location: {
+            type: "string",
+            description: "Optionaler Ort des Termins"
+          },
+          start_date: {
+            type: "string",
+            description: "Startdatum im Format YYYY-MM-DD"
+          },
+          start_time: {
+            type: "string",
+            description: "Startzeit im Format HH:MM (24h)"
+          },
+          end_time: {
+            type: "string",
+            description: "Endzeit im Format HH:MM (24h)"
+          },
+          duration_minutes: {
+            type: "number",
+            description: "Alternativ zur Endzeit: Dauer in Minuten (Standard: 60)"
+          }
+        },
+        required: ["summary", "start_date", "start_time"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "calendar_search",
+      description: "Sucht nach Terminen im Kalender. Nutze diese Funktion wenn der Nutzer nach bestimmten Terminen sucht, z.B. 'wann ist das Meeting mit Max', 'suche nach dem Zahnarzt-Termin'.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Der Suchbegriff"
+          }
+        },
+        required: ["query"]
+      }
+    }
+  }
+];
+
 interface GroqMessage {
   role: string;
   content: string | null;
@@ -217,7 +317,19 @@ interface GroqResponse {
 
 interface ToolCallResult {
   action: string;
-  args?: { song_name?: string; artist_name?: string };
+  args?: { 
+    song_name?: string; 
+    artist_name?: string;
+    days?: number;
+    query?: string;
+    summary?: string;
+    description?: string;
+    location?: string;
+    start_date?: string;
+    start_time?: string;
+    end_time?: string;
+    duration_minutes?: number;
+  };
 }
 
 interface ChatHistoryMessage {
@@ -252,6 +364,11 @@ du sprichst halt wie ein teenager
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Für Songsuche ohne Abspielen nutze spotify_search_song.
+Du kannst auch den Google Kalender des Nutzers verwalten - Termine anzeigen, suchen und erstellen.
+Für heutige Termine nutze calendar_get_today.
+Für kommende Termine nutze calendar_get_upcoming.
+Um Termine zu erstellen nutze calendar_create_event.
+Um nach Terminen zu suchen nutze calendar_search.
 Du hast Internetzugang und kannst im Web suchen, um aktuelle Informationen zu finden.
 Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
 
@@ -273,6 +390,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
 
   const allTools = [
     ...spotifyTools,
+    ...calendarTools,
     { type: "browser_search" as const }
   ];
 
@@ -320,7 +438,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
     const fnName = toolCall.name;
     if (fnName.startsWith("spotify_")) {
       const action = fnName.replace("spotify_", "");
-      let args: { song_name?: string; artist_name?: string } | undefined;
+      let args: any;
       
       if (action === "play_song" || action === "search_song") {
         try {
@@ -331,6 +449,17 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       }
       
       toolCalls.push({ action, args });
+    } else if (fnName.startsWith("calendar_")) {
+      const action = fnName.replace("calendar_", "");
+      let args: any;
+      
+      try {
+        args = JSON.parse(toolCall.arguments);
+      } catch {
+        args = undefined;
+      }
+      
+      toolCalls.push({ action: `calendar_${action}`, args });
     }
   }
   
@@ -342,6 +471,10 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       previous: "Zurück zum vorherigen Song!",
       play_song: "Ich suche den Song...",
       search_song: "Ich suche nach dem Song...",
+      calendar_get_today: "Ich schaue nach deinen Terminen für heute...",
+      calendar_get_upcoming: "Ich hole deine kommenden Termine...",
+      calendar_create_event: "Ich erstelle den Termin...",
+      calendar_search: "Ich suche nach dem Termin...",
     };
     textResponse = toolCalls.map(t => actionTexts[t.action] || "Erledigt!").join(" ");
   }
@@ -818,6 +951,98 @@ export async function registerRoutes(
                 }
               }
               break;
+            case "calendar_get_today":
+              if (await isGoogleCalendarConnected(userId)) {
+                const todayEvents = await getTodayEvents(userId);
+                executedActions.push("calendar_get_today");
+                if (todayEvents.length > 0) {
+                  const eventList = todayEvents.map((e: CalendarEvent) => {
+                    const start = e.start.dateTime ? new Date(e.start.dateTime).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Ganztägig";
+                    return `- ${start}: ${e.summary}`;
+                  }).join('\n');
+                  finalResponse = `Deine Termine für heute:\n${eventList}`;
+                } else {
+                  finalResponse = "Du hast heute keine Termine!";
+                }
+              } else {
+                finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
+              }
+              break;
+            case "calendar_get_upcoming":
+              if (await isGoogleCalendarConnected(userId)) {
+                const days = toolCall.args?.days || 7;
+                const upcomingEvents = await getUpcomingEvents(userId, days);
+                executedActions.push("calendar_get_upcoming");
+                if (upcomingEvents.length > 0) {
+                  const eventList = upcomingEvents.slice(0, 10).map((e: CalendarEvent) => {
+                    const date = e.start.dateTime ? new Date(e.start.dateTime) : new Date(e.start.date!);
+                    const dateStr = date.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
+                    const timeStr = e.start.dateTime ? date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+                    return `- ${dateStr}${timeStr ? ` ${timeStr}` : ""}: ${e.summary}`;
+                  }).join('\n');
+                  finalResponse = `Deine kommenden Termine:\n${eventList}`;
+                } else {
+                  finalResponse = "Du hast in den nächsten Tagen keine Termine!";
+                }
+              } else {
+                finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
+              }
+              break;
+            case "calendar_create_event":
+              if (await isGoogleCalendarConnected(userId)) {
+                const args = toolCall.args;
+                if (args?.summary && args?.start_date && args?.start_time) {
+                  const startDateTime = `${args.start_date}T${args.start_time}:00`;
+                  let endDateTime: string;
+                  
+                  if (args.end_time) {
+                    endDateTime = `${args.start_date}T${args.end_time}:00`;
+                  } else {
+                    const duration = args.duration_minutes || 60;
+                    const endDate = new Date(`${args.start_date}T${args.start_time}:00`);
+                    endDate.setMinutes(endDate.getMinutes() + duration);
+                    endDateTime = endDate.toISOString().slice(0, 19);
+                  }
+                  
+                  await createCalendarEvent(userId, {
+                    summary: args.summary,
+                    description: args.description,
+                    location: args.location,
+                    startDateTime,
+                    endDateTime,
+                  });
+                  executedActions.push("calendar_create_event");
+                  const dateObj = new Date(startDateTime);
+                  const dateStr = dateObj.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+                  const timeStr = dateObj.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+                  finalResponse = `Termin "${args.summary}" wurde für ${dateStr} um ${timeStr} erstellt!`;
+                }
+              } else {
+                finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
+              }
+              break;
+            case "calendar_search":
+              if (await isGoogleCalendarConnected(userId)) {
+                const searchQuery = toolCall.args?.query;
+                if (searchQuery) {
+                  const searchResults = await listCalendarEvents(userId, { query: searchQuery, maxResults: 10 });
+                  executedActions.push("calendar_search");
+                  if (searchResults.length > 0) {
+                    const eventList = searchResults.map((e: CalendarEvent) => {
+                      const date = e.start.dateTime ? new Date(e.start.dateTime) : new Date(e.start.date!);
+                      const dateStr = date.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
+                      const timeStr = e.start.dateTime ? date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+                      return `- ${dateStr}${timeStr ? ` ${timeStr}` : ""}: ${e.summary}`;
+                    }).join('\n');
+                    finalResponse = `Gefundene Termine für "${searchQuery}":\n${eventList}`;
+                  } else {
+                    finalResponse = `Ich konnte keine Termine zu "${searchQuery}" finden.`;
+                  }
+                }
+              } else {
+                finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
+              }
+              break;
           }
         } catch (err: any) {
           actionError = err.message;
@@ -842,6 +1067,180 @@ export async function registerRoutes(
       });
     } catch (error: any) {
       console.error("Chat error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== Google Calendar Routes =====
+  
+  // Google Calendar connection status
+  app.get("/api/google-calendar/status", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      const status = await getGoogleCalendarStatus(userId);
+      res.json(status);
+    } catch (error: any) {
+      console.error("Google Calendar status error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Initiate Google Calendar OAuth flow
+  app.get("/api/google-calendar/connect", isReplitAuthenticated, (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    // Generate state for CSRF protection
+    const state = randomBytes(16).toString('hex');
+    req.session.googleCalendarOAuthState = state;
+    
+    const host = req.get('host') || 'localhost:5000';
+    const authUrl = getGoogleCalendarAuthUrl(host, state);
+    res.redirect(authUrl);
+  });
+  
+  // Google Calendar OAuth callback
+  app.get("/api/google-calendar/callback", async (req, res) => {
+    const code = req.query.code as string;
+    const state = req.query.state as string;
+    const error = req.query.error as string;
+    
+    if (error) {
+      return res.redirect('/settings?error=' + encodeURIComponent(error));
+    }
+    
+    if (!code) {
+      return res.redirect('/settings?error=no_code');
+    }
+    
+    // Verify Replit authentication first
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.redirect('/settings?error=not_authenticated');
+    }
+    
+    // Verify state (CSRF protection)
+    const expectedState = req.session.googleCalendarOAuthState;
+    if (!state || state !== expectedState) {
+      return res.redirect('/settings?error=invalid_state');
+    }
+    
+    // Clear state immediately
+    delete req.session.googleCalendarOAuthState;
+    
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.redirect('/settings?error=not_authenticated');
+    }
+    
+    try {
+      const host = req.get('host') || 'localhost:5000';
+      await exchangeGoogleCodeForToken(code, host, userId);
+      res.redirect('/settings?google_calendar=connected');
+    } catch (err: any) {
+      console.error('Google Calendar OAuth callback error:', err.message);
+      res.redirect('/settings?error=' + encodeURIComponent(err.message));
+    }
+  });
+  
+  // Disconnect Google Calendar
+  app.post("/api/google-calendar/disconnect", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      await disconnectGoogleCalendar(userId);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Google Calendar disconnect error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get today's calendar events
+  app.get("/api/google-calendar/events/today", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    try {
+      const events = await getTodayEvents(userId);
+      res.json({ events });
+    } catch (error: any) {
+      console.error("Get today's events error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get upcoming calendar events
+  app.get("/api/google-calendar/events/upcoming", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    const days = parseInt(req.query.days as string) || 7;
+    
+    try {
+      const events = await getUpcomingEvents(userId, days);
+      res.json({ events });
+    } catch (error: any) {
+      console.error("Get upcoming events error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Search calendar events
+  app.get("/api/google-calendar/events/search", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    const query = req.query.q as string;
+    
+    try {
+      const events = await listCalendarEvents(userId, { query, maxResults: 20 });
+      res.json({ events });
+    } catch (error: any) {
+      console.error("Search events error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Create calendar event
+  app.post("/api/google-calendar/events", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "not_authenticated" });
+    }
+    
+    const { summary, description, location, startDateTime, endDateTime, attendees } = req.body;
+    
+    if (!summary || !startDateTime || !endDateTime) {
+      return res.status(400).json({ error: "summary, startDateTime, and endDateTime are required" });
+    }
+    
+    try {
+      const event = await createCalendarEvent(userId, {
+        summary,
+        description,
+        location,
+        startDateTime,
+        endDateTime,
+        attendees,
+      });
+      res.json({ event });
+    } catch (error: any) {
+      console.error("Create event error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });
