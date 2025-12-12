@@ -68,17 +68,18 @@ export default function Setup() {
 
   const saveMutation = useMutation({
     mutationFn: async (data: Partial<SetupState>) => {
-      return apiRequest("POST", "/api/user/preferences", {
+      const response = await apiRequest("POST", "/api/user/preferences", {
         nickname: data.nickname || null,
         favoriteGenres: data.favoriteGenres || null,
         favoriteArtists: data.favoriteArtists || null,
         musicMood: data.musicMood || null,
         setupCompleted: true,
       });
+      return response.json();
     },
-    onSuccess: (response) => {
+    onSuccess: (data) => {
       setSetupJustCompleted(true);
-      queryClient.setQueryData(["/api/user/preferences"], response);
+      queryClient.setQueryData(["/api/user/preferences"], data);
       setTimeout(() => {
         navigate("/");
       }, 2000);
