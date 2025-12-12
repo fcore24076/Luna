@@ -362,8 +362,22 @@ async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMe
     }
   }
 
+  // Get current date and time in German format
+  const now = new Date();
+  const currentDateTime = now.toLocaleDateString("de-DE", { 
+    weekday: "long", 
+    year: "numeric", 
+    month: "long", 
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+
   const systemPrompt = `Du bist Luna eine 16 jährige teenagerin die musik liebt und Spotify tollfindet. Du sprichst Deutsch.
 du sprichst halt wie ein teenager
+
+Aktuelles Datum und Uhrzeit: ${currentDateTime}
+
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
 Für Songsuche ohne Abspielen nutze spotify_search_song.
