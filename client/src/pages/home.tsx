@@ -213,7 +213,7 @@ function ContactForm() {
           </div>
           <h3 className="text-white font-bold text-xl">Vielen Dank!</h3>
           <p className="text-white/70">
-            Deine Anmeldung wurde erfolgreich gesendet. Ich melde mich bei dir, sobald Luna fuer dich freigeschaltet wird.
+            Deine Anmeldung wurde erfolgreich gesendet. Wir melden uns bei dir, sobald Luna fuer dich freigeschaltet wird.
           </p>
         </div>
       </section>
@@ -229,7 +229,7 @@ function ContactForm() {
           </div>
           <h3 className="text-white font-bold text-xl">Interesse an Luna?</h3>
           <p className="text-white/70 text-sm">
-            Melde dich an und ich informiere dich, sobald Luna fuer dich verfuegbar ist.
+            Melde dich an und wir informieren dich, sobald Luna fuer dich verfuegbar ist.
           </p>
         </div>
 
