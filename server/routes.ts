@@ -199,23 +199,6 @@ const spotifyTools = [
   {
     type: "function",
     function: {
-      name: "spotify_search_song",
-      description: "Sucht nach einem Song auf Spotify und gibt Suchergebnisse zurück OHNE ihn abzuspielen. Nutze diese Funktion wenn der Nutzer nach einem Song suchen möchte ohne ihn direkt abzuspielen, z.B. 'suche nach einem Song', 'finde Lieder von Artist', 'welche Songs gibt es von...'.",
-      parameters: {
-        type: "object",
-        properties: {
-          song_name: {
-            type: "string",
-            description: "Der Name des Songs oder Suchbegriff"
-          }
-        },
-        required: ["song_name"]
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
       name: "spotify_add_to_queue",
       description: "Fügt einen Song zur Warteschlange hinzu OHNE die aktuelle Wiedergabe zu unterbrechen. Nutze diese Funktion wenn der Nutzer einen Song zur Warteschlange/Queue hinzufügen möchte, z.B. 'füg das zur Warteschlange hinzu', 'queue Bohemian Rhapsody', 'spiel das als nächstes', 'danach bitte Shape of You'.",
       parameters: {
@@ -402,7 +385,6 @@ Aktuelles Datum und Uhrzeit: ${currentDateTime}
 
 Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
 Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
-Für Songsuche ohne Abspielen nutze spotify_search_song.
 Du kannst auch den Google Kalender des Nutzers verwalten - Termine anzeigen, suchen und erstellen.
 Für heutige Termine nutze calendar_get_today.
 Für kommende Termine nutze calendar_get_upcoming.
@@ -479,7 +461,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       const action = fnName.replace("spotify_", "");
       let args: any;
       
-      if (action === "play_song" || action === "search_song" || action === "add_to_queue") {
+      if (action === "play_song" || action === "add_to_queue") {
         try {
           args = JSON.parse(toolCall.arguments);
         } catch {
@@ -509,7 +491,6 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
       next: "Ich springe zum nächsten Song!",
       previous: "Zurück zum vorherigen Song!",
       play_song: "Ich suche den Song...",
-      search_song: "Ich suche nach dem Song...",
       add_to_queue: "Ich füge den Song zur Warteschlange hinzu...",
       calendar_get_today: "Ich schaue nach deinen Terminen für heute...",
       calendar_get_upcoming: "Ich hole deine kommenden Termine...",
@@ -989,18 +970,6 @@ export async function registerRoutes(
                   
                 executedActions.push("play_song");
                 finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
-              }
-              break;
-            case "search_song":
-              if (toolCall.args?.song_name) {
-                const results = await searchTracks(userId, toolCall.args.song_name, 5);
-                executedActions.push("search_song");
-                if (results.length > 0) {
-                  const trackList = results.map((t, i) => `${i + 1}. "${t.name}" von ${t.artist} (Album: ${t.album})`).join('\n');
-                  finalResponse = `Hier sind die Suchergebnisse:\n${trackList}`;
-                } else {
-                  finalResponse = `Ich konnte leider keine Songs zu "${toolCall.args.song_name}" finden.`;
-                }
               }
               break;
             case "add_to_queue":
