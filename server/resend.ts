@@ -41,6 +41,10 @@ export async function getResendClient() {
 export async function sendContactEmail(name: string, email: string) {
   const { client, fromEmail } = await getResendClient();
   
+  console.log("Sending email via Resend...");
+  console.log("From:", fromEmail);
+  console.log("To: fcore2407@gmail.com");
+  
   const result = await client.emails.send({
     from: fromEmail,
     to: 'fcore2407@gmail.com',
@@ -53,6 +57,12 @@ export async function sendContactEmail(name: string, email: string) {
       <p>Diese Person hat sich über das Kontaktformular auf der Luna Landing Page angemeldet.</p>
     `
   });
+  
+  console.log("Resend response:", JSON.stringify(result, null, 2));
+  
+  if (result.error) {
+    throw new Error(result.error.message || "E-Mail konnte nicht gesendet werden");
+  }
   
   return result;
 }
