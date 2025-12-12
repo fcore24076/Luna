@@ -14,6 +14,9 @@ export function getGoogleCalendarAuthUrl(host: string, state: string): string {
   const protocol = host.includes("localhost") ? "http" : "https";
   const redirectUri = `${protocol}://${host}/api/google-calendar/callback`;
   
+  console.log("Google Calendar OAuth - Host:", host);
+  console.log("Google Calendar OAuth - Redirect URI:", redirectUri);
+  
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri,
