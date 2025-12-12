@@ -264,11 +264,25 @@ export async function searchAndPlayTrack(userId: string, query: string): Promise
 // Autoplay-Funktion: Verwaltet die "Lunas Songs" Playlist
 const LUNA_PLAYLIST_NAME = "Lunas Songs";
 
+// Cache für Playlist-IDs pro User (vermeidet wiederholte API-Aufrufe)
+const lunaPlaylistCache = new Map<string, string>();
+
 async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Promise<string> {
-  // Hole alle Playlists des Users
-  const playlistsResponse = await fetch('https://api.spotify.com/v1/me/playlists?limit=50', {
-    headers: { 'Authorization': `Bearer ${accessToken}` }
-  });
+  // Prüfe Cache zuerst
+  const cached = lunaPlaylistCache.get(userId);
+  if (cached) {
+    return cached;
+  }
+  
+  // Hole Playlists und User-ID parallel
+  const [playlistsResponse, userResponse] = await Promise.all([
+    fetch('https://api.spotify.com/v1/me/playlists?limit=50', {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    }),
+    fetch('https://api.spotify.com/v1/me', {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    })
+  ]);
   
   if (!playlistsResponse.ok) {
     throw new Error('Playlists konnten nicht abgerufen werden');
@@ -278,14 +292,11 @@ async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Pro
   const lunaPlaylist = playlistsData.items?.find((p: any) => p.name === LUNA_PLAYLIST_NAME);
   
   if (lunaPlaylist) {
+    lunaPlaylistCache.set(userId, lunaPlaylist.id);
     return lunaPlaylist.id;
   }
   
   // Playlist existiert nicht, erstelle sie
-  const userResponse = await fetch('https://api.spotify.com/v1/me', {
-    headers: { 'Authorization': `Bearer ${accessToken}` }
-  });
-  
   if (!userResponse.ok) {
     throw new Error('User-Daten konnten nicht abgerufen werden');
   }
@@ -310,39 +321,8 @@ async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Pro
   }
   
   const newPlaylist = await createResponse.json();
+  lunaPlaylistCache.set(userId, newPlaylist.id);
   return newPlaylist.id;
-}
-
-async function clearPlaylist(playlistId: string, accessToken: string): Promise<void> {
-  // Hole alle Tracks der Playlist
-  const tracksResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=100`, {
-    headers: { 'Authorization': `Bearer ${accessToken}` }
-  });
-  
-  if (!tracksResponse.ok) {
-    return; // Playlist ist leer oder Fehler - ignorieren
-  }
-  
-  const tracksData = await tracksResponse.json();
-  const tracks = tracksData.items || [];
-  
-  if (tracks.length === 0) {
-    return;
-  }
-  
-  // Lösche alle Tracks
-  const tracksToRemove = tracks.map((item: any) => ({ uri: item.track?.uri })).filter((t: any) => t.uri);
-  
-  if (tracksToRemove.length > 0) {
-    await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ tracks: tracksToRemove })
-    });
-  }
 }
 
 export async function searchAndPlayTrackWithAutoplay(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
@@ -356,16 +336,15 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     tokenData = await loadTokenFromDb(userId);
   }
   
-  // Suche den Song
-  const searchParams = new URLSearchParams({
-    q: query,
-    type: 'track',
-    limit: '1'
-  });
+  const accessToken = tokenData!.accessToken;
   
-  const searchResponse = await fetch(`https://api.spotify.com/v1/search?${searchParams}`, {
-    headers: { 'Authorization': `Bearer ${tokenData!.accessToken}` }
-  });
+  // Suche Song und hole Playlist-ID parallel
+  const [searchResponse, playlistId] = await Promise.all([
+    fetch(`https://api.spotify.com/v1/search?${new URLSearchParams({ q: query, type: 'track', limit: '1' })}`, {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    }),
+    getOrCreateLunaPlaylist(userId, accessToken)
+  ]);
   
   if (!searchResponse.ok) {
     throw new Error('Suche fehlgeschlagen');
@@ -378,23 +357,20 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Kein Song gefunden');
   }
   
-  // Hole oder erstelle die Luna Playlist
-  const playlistId = await getOrCreateLunaPlaylist(userId, tokenData!.accessToken);
+  // Ersetze Playlist-Inhalt und starte Wiedergabe in einem Schritt
+  // PUT mit uris ersetzt den kompletten Inhalt der Playlist
+  const [replaceResponse] = await Promise.all([
+    fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ uris: [track.uri] })
+    })
+  ]);
   
-  // Leere die Playlist und füge den neuen Song hinzu
-  await clearPlaylist(playlistId, tokenData!.accessToken);
-  
-  // Füge den Song zur Playlist hinzu
-  const addResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${tokenData!.accessToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ uris: [track.uri] })
-  });
-  
-  if (!addResponse.ok) {
+  if (!replaceResponse.ok) {
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
@@ -402,7 +378,7 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
   const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
     method: 'PUT',
     headers: {
-      'Authorization': `Bearer ${tokenData!.accessToken}`,
+      'Authorization': `Bearer ${accessToken}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
