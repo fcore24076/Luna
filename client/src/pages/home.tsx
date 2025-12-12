@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useEffect } from "react";
-import { Music, Pause, Play, SkipBack, SkipForward, LogIn } from "lucide-react";
+import { Music, Pause, Play, SkipBack, SkipForward, LogIn, MessageCircle, Headphones, Sparkles, User } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +13,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { HamburgerMenu } from "@/components/hamburger-menu";
 import { useSpotifyWebSocket } from "@/hooks/use-spotify-websocket";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
+import florianImage from "@assets/WhatsApp_Bild_2025-12-12_um_12.05.21_12719c38_1765537532912.jpg";
+import bgLandscape from "@assets/unnamed_1765537765217.jpg";
+import bgPortrait from "@assets/unnamed_1765537840760.jpg";
 import type { NowPlayingResponse } from "@shared/types";
 
 interface UserPreferences {
@@ -41,24 +44,126 @@ function LoadingState() {
   );
 }
 
-function LoginCard() {
+function LandingPage() {
   return (
-    <div className="luna-login-container">
-      <div className="luna-login-card">
-        <div className="luna-login-avatar">
-          <img src={lunaAvatar} alt="Luna" />
-        </div>
-        <h2 className="luna-login-title" data-testid="text-login-title">Luna</h2>
-        <p className="luna-login-subtitle" data-testid="text-login-subtitle">
-          Dein KI-Musikassistent
-        </p>
-        <button 
-          className="luna-login-button"
-          onClick={() => window.location.href = '/api/replit-login'}
-          data-testid="button-login"
-        >
-          Anmelden
-        </button>
+    <div className="min-h-screen relative">
+      <picture className="absolute inset-0 w-full h-full">
+        <source media="(max-width: 768px)" srcSet={bgPortrait} />
+        <source media="(min-width: 769px)" srcSet={bgLandscape} />
+        <img 
+          src={bgLandscape} 
+          alt="Hintergrund" 
+          className="w-full h-full object-cover"
+        />
+      </picture>
+      
+      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
+      
+      <div className="relative z-10 min-h-screen flex flex-col">
+        <header className="flex items-center justify-between p-4 md:p-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 md:w-12 md:h-12 rounded-full overflow-hidden border-2 border-white/20">
+              <img src={lunaAvatar} alt="Luna" className="w-full h-full object-cover" />
+            </div>
+            <span className="text-white font-bold text-lg md:text-xl">Luna</span>
+          </div>
+          <Link href="/datenschutz">
+            <span className="text-white/70 text-sm hover:text-white transition-colors">
+              Datenschutz
+            </span>
+          </Link>
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 md:py-12">
+          <div className="max-w-4xl w-full space-y-12 md:space-y-16">
+            
+            <section className="text-center space-y-6">
+              <div className="w-24 h-24 md:w-32 md:h-32 mx-auto rounded-full overflow-hidden border-4 border-white/30 shadow-2xl">
+                <img src={lunaAvatar} alt="Luna" className="w-full h-full object-cover" />
+              </div>
+              <div className="space-y-3">
+                <h1 className="text-4xl md:text-6xl font-bold text-white" data-testid="text-landing-title">
+                  Luna
+                </h1>
+                <p className="text-xl md:text-2xl text-white/80" data-testid="text-landing-subtitle">
+                  Dein KI-Musikassistent
+                </p>
+              </div>
+              <p className="text-white/70 max-w-xl mx-auto text-base md:text-lg" data-testid="text-landing-description">
+                Luna verbindet sich mit deinem Spotify-Konto und zeigt dir in Echtzeit, 
+                was gerade gespielt wird. Mit dem integrierten KI-Chat kannst du 
+                Fragen zu deiner Musik stellen und Empfehlungen erhalten.
+              </p>
+              <Button 
+                size="lg" 
+                onClick={() => window.location.href = '/api/replit-login'}
+                className="bg-white text-black hover:bg-white/90 font-semibold px-8 py-6 text-lg"
+                data-testid="button-login"
+              >
+                Jetzt anmelden
+              </Button>
+            </section>
+
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+              <div className="bg-white/10 backdrop-blur-md rounded-lg p-6 text-center space-y-3 border border-white/10">
+                <div className="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center">
+                  <Headphones className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-white font-semibold text-lg">Echtzeit-Anzeige</h3>
+                <p className="text-white/70 text-sm">
+                  Sieh sofort, welcher Song gerade auf Spotify lauft. Mit Cover, Interpret und Fortschrittsanzeige.
+                </p>
+              </div>
+              
+              <div className="bg-white/10 backdrop-blur-md rounded-lg p-6 text-center space-y-3 border border-white/10">
+                <div className="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center">
+                  <MessageCircle className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-white font-semibold text-lg">KI-Musikchat</h3>
+                <p className="text-white/70 text-sm">
+                  Frag Luna nach Infos zu Songs, Kuenstlern oder lass dir neue Musik empfehlen.
+                </p>
+              </div>
+              
+              <div className="bg-white/10 backdrop-blur-md rounded-lg p-6 text-center space-y-3 border border-white/10">
+                <div className="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center">
+                  <SiSpotify className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="text-white font-semibold text-lg">Spotify-Integration</h3>
+                <p className="text-white/70 text-sm">
+                  Steuere die Wiedergabe direkt in Luna. Play, Pause, vor und zurueck - alles in einer App.
+                </p>
+              </div>
+            </section>
+
+            <section className="bg-white/10 backdrop-blur-md rounded-lg p-6 md:p-8 border border-white/10">
+              <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8">
+                <div className="w-28 h-28 md:w-36 md:h-36 shrink-0 rounded-full overflow-hidden border-4 border-white/30">
+                  <img src={florianImage} alt="Florian Buschmeier" className="w-full h-full object-cover" />
+                </div>
+                <div className="text-center md:text-left space-y-3">
+                  <div className="flex items-center justify-center md:justify-start gap-2">
+                    <User className="w-5 h-5 text-white/70" />
+                    <span className="text-white/70 text-sm">Der Entwickler</span>
+                  </div>
+                  <h3 className="text-white font-bold text-xl md:text-2xl" data-testid="text-developer-name">
+                    Florian Buschmeier
+                  </h3>
+                  <p className="text-white/70 text-sm md:text-base max-w-lg" data-testid="text-developer-bio">
+                    Ich habe Luna entwickelt, um Musikliebhabern eine einfache Moeglichkeit zu geben, 
+                    ihre aktuell gehoerte Musik zu sehen und mit KI-Unterstuetzung mehr ueber ihre 
+                    Lieblingsmusik zu erfahren. Luna ist mein Beitrag zu einer besseren Musikerfahrung.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </main>
+
+        <footer className="text-center py-6 text-white/50 text-sm">
+          <p>Luna - Ein Projekt von Florian Buschmeier</p>
+        </footer>
       </div>
     </div>
   );
@@ -298,7 +403,7 @@ export default function Home() {
   }
 
   if (!isAuthenticated) {
-    return <LoginCard />;
+    return <LandingPage />;
   }
 
   if (prefsLoading) {
