@@ -584,7 +584,7 @@ export function Chatbot() {
         .luna-btn-mic {
           position: absolute;
           left: 1.5rem;
-          bottom: calc(54px + 1rem);
+          bottom: calc(54px + 2.5rem);
           background: var(--secondary-color);
           color: var(--primary-color);
         }
@@ -676,7 +676,7 @@ export function Chatbot() {
           
           .luna-btn-mic {
             left: 1rem;
-            bottom: calc(38px + 0.8rem);
+            bottom: calc(38px + 2rem);
           }
         }
         
