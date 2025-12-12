@@ -152,7 +152,7 @@ function LandingPage() {
                   <p className="text-white/70 text-sm md:text-base max-w-lg" data-testid="text-developer-bio">
                     Ich habe Luna entwickelt, um Musikliebhabern eine einfache Moeglichkeit zu geben, 
                     ihre aktuell gehoerte Musik zu sehen und mit KI-Unterstuetzung mehr ueber ihre 
-                    Lieblingsmusik zu erfahren. Luna ist mein Beitrag zu einer besseren Musikerfahrung.
+                    Lieblingsmusik zu erfahren. Luna ist ein Prototyp und aktuell nur für ausgewählte Tester verfügbar. 
                   </p>
                 </div>
               </div>
