@@ -44,6 +44,15 @@ Preferred communication style: Simple, everyday language (German).
 - **Authentication**: Direct OAuth 2.0 with per-user token storage in database
 - **Token Handling**: Automatic refresh when tokens expire, stored in `spotify_tokens` table
 - **Scopes**: `user-read-currently-playing`, `user-read-playback-state`, `user-read-recently-played`, `user-modify-playback-state`
+- **Real-Time Updates**: WebSocket connection for instant playback state changes (replaces polling)
+
+### WebSocket System
+- **Authentication**: Token-based auth via `/api/ws-token` (one-time, expires in 60s)
+- **Connection**: `ws://{host}/ws?token={token}`
+- **Server-Side Polling**: 2-second interval per connected user
+- **Messages**: `nowPlaying` updates broadcast to all user connections
+- **Refresh Trigger**: Player mutations trigger instant updates via `triggerRefreshForUser()`
+- **Frontend Hook**: `useSpotifyWebSocket(enabled)` manages connection and auth
 
 ### AI Chatbot (Luna)
 - **LLM**: Groq API with Llama 3.3 70B Versatile model
