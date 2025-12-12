@@ -11,10 +11,12 @@ const SCOPES = [
 ];
 
 export function getGoogleCalendarAuthUrl(host: string, state: string): string {
-  const protocol = host.includes("localhost") ? "http" : "https";
-  const redirectUri = `${protocol}://${host}/api/google-calendar/callback`;
+  // Use a fixed production URL for OAuth to avoid redirect_uri_mismatch
+  // This ensures consistent redirect URI regardless of which URL the user accesses the app from
+  const productionHost = "spotify-announcer--pankhurl.replit.app";
+  const redirectUri = `https://${productionHost}/api/google-calendar/callback`;
   
-  console.log("Google Calendar OAuth - Host:", host);
+  console.log("Google Calendar OAuth - Original Host:", host);
   console.log("Google Calendar OAuth - Redirect URI:", redirectUri);
   
   const params = new URLSearchParams({
@@ -35,8 +37,9 @@ export async function exchangeGoogleCodeForToken(
   host: string,
   userId: string
 ): Promise<{ email: string }> {
-  const protocol = host.includes("localhost") ? "http" : "https";
-  const redirectUri = `${protocol}://${host}/api/google-calendar/callback`;
+  // Must use the same fixed production URL as in getGoogleCalendarAuthUrl
+  const productionHost = "spotify-announcer--pankhurl.replit.app";
+  const redirectUri = `https://${productionHost}/api/google-calendar/callback`;
   
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
