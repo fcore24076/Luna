@@ -362,9 +362,10 @@ async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMe
     }
   }
 
-  // Get current date and time in German format
+  // Get current date and time in German format with German timezone
   const now = new Date();
-  const currentDateTime = now.toLocaleDateString("de-DE", { 
+  const currentDateTime = now.toLocaleString("de-DE", { 
+    timeZone: "Europe/Berlin",
     weekday: "long", 
     year: "numeric", 
     month: "long", 
