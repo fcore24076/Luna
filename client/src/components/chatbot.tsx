@@ -72,6 +72,16 @@ interface ChatHistoryResponse {
   messages: DbChatMessage[];
 }
 
+interface UserPreferences {
+  userId: string;
+  nickname?: string | null;
+  favoriteGenres?: string[] | null;
+  favoriteArtists?: string[] | null;
+  musicMood?: string | null;
+  setupCompleted?: string | null;
+  autoplayEnabled?: string | null;
+}
+
 // Simple hash function for stable IDs from DB message IDs
 function hashStringToNumber(str: string): number {
   let hash = 0;
@@ -83,16 +93,23 @@ function hashStringToNumber(str: string): number {
   return Math.abs(hash);
 }
 
-const WELCOME_MESSAGE: Message = { 
-  id: 0, 
-  role: "assistant", 
-  content: "Hallo! Ich bin Luna, deine persönliche Assistentin. Wie kann ich dir heute helfen?",
+const getWelcomeMessage = (nickname?: string | null): Message => ({
+  id: 0,
+  role: "assistant",
+  content: `Hallo${nickname ? ` ${nickname}` : ''}! Ich bin Luna, deine persönliche Assistentin. Wie kann ich dir heute helfen?`,
   timestamp: "Jetzt"
-};
+});
 
 export function Chatbot() {
-  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState<Message[]>([getWelcomeMessage()]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Load user preferences to get nickname
+  const { data: userPreferences } = useQuery<UserPreferences>({
+    queryKey: ["/api/user/preferences"],
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
 
   // Load chat history from database (only on mount)
   const { data: chatHistory, isSuccess } = useQuery<ChatHistoryResponse>({
@@ -102,25 +119,32 @@ export function Chatbot() {
     refetchOnMount: false,
   });
 
+  // Update welcome message when user preferences are loaded
+  useEffect(() => {
+    if (userPreferences && !historyLoaded) {
+      setMessages([getWelcomeMessage(userPreferences.nickname)]);
+    }
+  }, [userPreferences, historyLoaded]);
+
   // Load messages from DB only once on initial mount
   useEffect(() => {
     if (isSuccess && !historyLoaded) {
       setHistoryLoaded(true);
-      
+
       if (chatHistory?.messages && chatHistory.messages.length > 0) {
         const dbMessages: Message[] = chatHistory.messages.map((msg) => ({
           id: hashStringToNumber(msg.id),
           role: msg.role as "user" | "assistant",
           content: msg.content,
-          timestamp: msg.createdAt 
+          timestamp: msg.createdAt
             ? new Date(msg.createdAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
             : undefined,
         }));
-        
-        setMessages([WELCOME_MESSAGE, ...dbMessages]);
+
+        setMessages([getWelcomeMessage(userPreferences?.nickname), ...dbMessages]);
       }
     }
-  }, [isSuccess, chatHistory, historyLoaded]);
+  }, [isSuccess, chatHistory, historyLoaded, userPreferences]);
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
@@ -175,7 +199,7 @@ export function Chatbot() {
   const clearChatMutation = useMutation({
     mutationFn: () => apiRequest("DELETE", "/api/chat/history"),
     onSuccess: () => {
-      setMessages([WELCOME_MESSAGE]);
+      setMessages([getWelcomeMessage(userPreferences?.nickname)]);
       setHistoryLoaded(true);
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history"] });
     },
