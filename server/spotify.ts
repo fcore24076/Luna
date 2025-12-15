@@ -415,7 +415,30 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
   
   const accessToken = tokenData!.accessToken;
   
-  // Suche Song und prüfe/erstelle Playlist parallel
+  // Schritt 1: Pausiere aktuelle Wiedergabe und hole aktives Gerät
+  let deviceId = '';
+  try {
+    const devicesResponse = await fetch('https://api.spotify.com/v1/me/player/devices', {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    });
+    if (devicesResponse.ok) {
+      const devicesData = await devicesResponse.json();
+      const activeDevice = devicesData.devices?.find((d: any) => d.is_active);
+      if (activeDevice) {
+        deviceId = activeDevice.id;
+      }
+    }
+    
+    // Pausiere Wiedergabe
+    await fetch('https://api.spotify.com/v1/me/player/pause', {
+      method: 'PUT',
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    });
+  } catch (e) {
+    console.log('[Autoplay] Pause fehlgeschlagen (evtl. nichts am Spielen)');
+  }
+  
+  // Schritt 2: Suche Song und prüfe/erstelle Playlist parallel
   const [searchResponse, playlistInfo] = await Promise.all([
     fetch(`https://api.spotify.com/v1/search?${new URLSearchParams({ q: query, type: 'track', limit: '1' })}`, {
       headers: { 'Authorization': `Bearer ${accessToken}` }
@@ -436,7 +459,7 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
   
   const { playlistId, trackCount, isNew } = playlistInfo;
   
-  // Wenn Playlist existiert und Tracks hat -> zuerst leeren
+  // Schritt 3: Playlist leeren (falls nötig) und warten
   if (!isNew && trackCount > 0) {
     console.log(`[Autoplay] Playlist hat ${trackCount} Tracks, leere sie zuerst...`);
     const clearResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
@@ -451,9 +474,11 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     if (!clearResponse.ok) {
       console.error('[Autoplay] Fehler beim Leeren der Playlist');
     }
+    // Warte bis Spotify die Änderung verarbeitet hat
+    await new Promise(resolve => setTimeout(resolve, 500));
   }
   
-  // Füge den gewünschten Song zur Playlist hinzu
+  // Schritt 4: Song zur Playlist hinzufügen
   const addResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
     method: 'POST',
     headers: {
@@ -467,20 +492,26 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
-  // Kurze Verzögerung damit Spotify die Playlist-Änderung verarbeiten kann
-  await new Promise(resolve => setTimeout(resolve, 300));
+  // Warte bis Spotify den Track indiziert hat
+  await new Promise(resolve => setTimeout(resolve, 500));
   
-  // Starte die Playlist mit Kontext (position: 0 da wir nur einen Track haben)
-  const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
+  // Schritt 5: Starte Wiedergabe mit Playlist-Kontext auf spezifischem Gerät
+  const playBody: any = {
+    context_uri: `spotify:playlist:${playlistId}`,
+    offset: { uri: track.uri }
+  };
+  
+  const playUrl = deviceId 
+    ? `https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`
+    : 'https://api.spotify.com/v1/me/player/play';
+  
+  const playResponse = await fetch(playUrl, {
     method: 'PUT',
     headers: {
       'Authorization': `Bearer ${accessToken}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      context_uri: `spotify:playlist:${playlistId}`,
-      offset: { position: 0 }
-    })
+    body: JSON.stringify(playBody)
   });
   
   if (!playResponse.ok && playResponse.status !== 204) {
@@ -488,7 +519,7 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error(errorText || 'Wiedergabe fehlgeschlagen');
   }
   
-  console.log(`[Autoplay] ${track.name} wird abgespielt (Playlist: ${isNew ? 'neu erstellt' : 'existierte bereits'})`);
+  console.log(`[Autoplay] ${track.name} wird abgespielt (Playlist: ${isNew ? 'neu erstellt' : 'existierte bereits'}, Device: ${deviceId || 'default'})`);
   
   return {
     trackName: track.name,
