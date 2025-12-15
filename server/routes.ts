@@ -1091,7 +1091,14 @@ export async function registerRoutes(
               break;
           }
         } catch (err: any) {
+          console.error("Tool execution error:", err.message, err.stack);
           actionError = err.message;
+          // Update response with error message so user doesn't just see the loading message
+          if (toolCall.action.startsWith("calendar_")) {
+            finalResponse = `Entschuldigung, es gab ein Problem beim Zugriff auf deinen Kalender: ${err.message}`;
+          } else {
+            finalResponse = `Entschuldigung, es gab ein Problem: ${err.message}`;
+          }
         }
       }
       
