@@ -467,7 +467,10 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
-  // Starte die Playlist mit Kontext
+  // Kurze Verzögerung damit Spotify die Playlist-Änderung verarbeiten kann
+  await new Promise(resolve => setTimeout(resolve, 300));
+  
+  // Starte die Playlist mit Kontext (position: 0 da wir nur einen Track haben)
   const playResponse = await fetch('https://api.spotify.com/v1/me/player/play', {
     method: 'PUT',
     headers: {
@@ -476,7 +479,7 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     },
     body: JSON.stringify({
       context_uri: `spotify:playlist:${playlistId}`,
-      offset: { uri: track.uri }
+      offset: { position: 0 }
     })
   });
   
