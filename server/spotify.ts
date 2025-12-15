@@ -457,30 +457,12 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     throw new Error('Kein Song gefunden');
   }
   
-  const { playlistId, trackCount, isNew } = playlistInfo;
+  const { playlistId } = playlistInfo;
   
-  // Schritt 3: Playlist leeren (falls nötig) und warten
-  if (!isNew && trackCount > 0) {
-    console.log(`[Autoplay] Playlist hat ${trackCount} Tracks, leere sie zuerst...`);
-    const clearResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
-      method: 'PUT',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ uris: [] })
-    });
-    
-    if (!clearResponse.ok) {
-      console.error('[Autoplay] Fehler beim Leeren der Playlist');
-    }
-    // Warte bis Spotify die Änderung verarbeitet hat
-    await new Promise(resolve => setTimeout(resolve, 500));
-  }
-  
-  // Schritt 4: Song zur Playlist hinzufügen
-  const addResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
-    method: 'POST',
+  // Schritt 3: Playlist ersetzen (clear + add in EINEM Call wie in Python)
+  console.log(`[Autoplay] Ersetze Playlist mit neuem Track...`);
+  const replaceResponse = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}/tracks`, {
+    method: 'PUT',
     headers: {
       'Authorization': `Bearer ${accessToken}`,
       'Content-Type': 'application/json'
@@ -488,38 +470,50 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
     body: JSON.stringify({ uris: [track.uri] })
   });
   
-  if (!addResponse.ok) {
+  if (!replaceResponse.ok) {
     throw new Error('Song konnte nicht zur Playlist hinzugefügt werden');
   }
   
-  // Warte bis Spotify den Track indiziert hat
-  await new Promise(resolve => setTimeout(resolve, 500));
+  // Warte bis Spotify die Änderung verarbeitet hat (wie in Python: 1 Sekunde)
+  await new Promise(resolve => setTimeout(resolve, 1000));
   
-  // Schritt 5: Starte Wiedergabe mit Playlist-Kontext auf spezifischem Gerät
-  const playBody: any = {
-    context_uri: `spotify:playlist:${playlistId}`,
-    offset: { uri: track.uri }
-  };
-  
+  // Schritt 4: Starte Wiedergabe mit Playlist-Kontext (OHNE offset, wie in Python)
   const playUrl = deviceId 
     ? `https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`
     : 'https://api.spotify.com/v1/me/player/play';
   
-  const playResponse = await fetch(playUrl, {
-    method: 'PUT',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(playBody)
-  });
+  // Retry-Logik wie in Python (MAX_RETRIES = 3)
+  let playbackSuccess = false;
+  let lastError = '';
   
-  if (!playResponse.ok && playResponse.status !== 204) {
-    const errorText = await playResponse.text();
-    throw new Error(errorText || 'Wiedergabe fehlgeschlagen');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const playResponse = await fetch(playUrl, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        context_uri: `spotify:playlist:${playlistId}`
+      })
+    });
+    
+    if (playResponse.ok || playResponse.status === 204) {
+      playbackSuccess = true;
+      console.log(`[Autoplay] Wiedergabe erfolgreich beim ${attempt + 1}. Versuch!`);
+      break;
+    } else {
+      lastError = await playResponse.text();
+      console.log(`[Autoplay] Versuch ${attempt + 1} fehlgeschlagen: ${lastError}`);
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
   }
   
-  console.log(`[Autoplay] ${track.name} wird abgespielt (Playlist: ${isNew ? 'neu erstellt' : 'existierte bereits'}, Device: ${deviceId || 'default'})`);
+  if (!playbackSuccess) {
+    throw new Error(lastError || 'Wiedergabe fehlgeschlagen');
+  }
+  
+  console.log(`[Autoplay] ${track.name} wird abgespielt (Device: ${deviceId || 'default'})`);
   
   return {
     trackName: track.name,
