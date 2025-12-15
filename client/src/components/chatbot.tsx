@@ -667,9 +667,18 @@ export function Chatbot() {
           50% { transform: translateY(-5px); }
         }
         
+        .luna-footer {
+          text-align: center;
+          font-size: 0.75rem;
+          color: var(--text-light);
+          opacity: 0.6;
+          padding: 0.5rem 1rem;
+          padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+        }
+        
         .luna-input-container {
           padding: 1rem 1.5rem;
-          padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+          padding-bottom: 0.5rem;
           padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
           padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
           position: sticky;
@@ -1262,6 +1271,9 @@ export function Chatbot() {
                 </button>
               </div>
             </form>
+          </div>
+          <div className="luna-footer" data-testid="text-footer-disclaimer">
+            Luna nutzt LLM-Technik und kann Fehler machen. Bitte überprüfe Lunas Antworten immer zweimal.
           </div>
         </main>
       </div>
