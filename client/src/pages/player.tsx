@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Music } from "lucide-react";
+import { Music, Play, Pause, SkipBack, SkipForward } from "lucide-react";
 import { SiSpotify } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,9 +11,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { HamburgerMenu } from "@/components/hamburger-menu";
 import { useSpotifyWebSocket } from "@/hooks/use-spotify-websocket";
 import type { NowPlayingResponse } from "@shared/types";
-import { VinylDisc } from "@/components/vinyl-player/VinylDisc";
-import { Tonearm } from "@/components/vinyl-player/Tonearm";
-import { PlayerControls } from "@/components/vinyl-player/PlayerControls";
 
 function formatTime(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -24,83 +21,62 @@ function formatTime(ms: number): string {
 
 function LoadingState() {
   return (
-    <div className="flex flex-col items-center gap-6 w-full max-w-md">
-      <Skeleton className="w-[280px] h-[280px] md:w-[400px] md:h-[400px] rounded-full" />
-      <div className="flex flex-col items-center gap-2 w-full">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-4 w-24" />
+    <div className="flex flex-col items-center gap-8 w-full max-w-2xl">
+      <Skeleton className="w-64 h-64 md:w-80 md:h-80 rounded-2xl" />
+      <div className="flex flex-col items-center gap-3 w-full px-4">
+        <Skeleton className="h-8 w-3/4 rounded" />
+        <Skeleton className="h-5 w-1/2 rounded" />
+        <Skeleton className="h-4 w-2/5 rounded" />
       </div>
-      <Skeleton className="h-12 w-56 rounded-full" />
+      <Skeleton className="h-2 w-full max-w-xs rounded-full" />
     </div>
   );
 }
 
 function SpotifyLoginCard() {
   return (
-    <Card className="w-full max-w-md">
-      <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
-        <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
-          <SiSpotify className="w-12 h-12 text-primary" />
+    <div className="w-full max-w-md">
+      <div className="flex flex-col items-center justify-center gap-8 text-center">
+        <div className="w-32 h-32 rounded-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center shadow-2xl">
+          <SiSpotify className="w-16 h-16 text-white" />
         </div>
-        <div className="text-center space-y-2">
-          <h2 className="text-xl font-semibold" data-testid="text-spotify-login-title">
+        <div className="space-y-3">
+          <h2 className="text-3xl font-bold" data-testid="text-spotify-login-title">
             Mit Spotify verbinden
           </h2>
-          <p className="text-muted-foreground text-sm" data-testid="text-spotify-login-subtitle">
-            Verbinde dein Spotify-Konto, um den Vinyl-Player zu nutzen
+          <p className="text-muted-foreground text-lg" data-testid="text-spotify-login-subtitle">
+            Verbinde dein Spotify-Konto um den Player zu nutzen
           </p>
         </div>
         <Button
           size="lg"
           onClick={() => window.location.href = '/api/login'}
           data-testid="button-spotify-login"
+          className="mt-4"
         >
-          <SiSpotify className="w-4 h-4 mr-2" />
+          <SiSpotify className="w-5 h-5 mr-2" />
           Mit Spotify verbinden
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
 function EmptyState() {
   return (
-    <Card className="w-full max-w-md">
-      <CardContent className="flex flex-col items-center justify-center p-12 gap-6">
-        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
-          <Music className="w-12 h-12 text-muted-foreground" />
-        </div>
-        <div className="text-center space-y-2">
-          <h2 className="text-xl font-semibold" data-testid="text-empty-title">
-            Nichts wird abgespielt
-          </h2>
-          <p className="text-muted-foreground text-sm" data-testid="text-empty-subtitle">
-            Starte einen Song in Spotify
-          </p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function ErrorState() {
-  return (
-    <Card className="w-full max-w-md">
-      <CardContent className="flex flex-col items-center justify-center p-8 md:p-12 gap-4">
-        <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
-          <Music className="w-8 h-8 text-destructive" />
-        </div>
-        <div className="text-center space-y-1">
-          <h2 className="text-lg font-semibold" data-testid="text-error-title">
-            Verbindungsfehler
-          </h2>
-          <p className="text-muted-foreground text-sm" data-testid="text-error-message">
-            Spotify konnte nicht erreicht werden
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="w-full max-w-md flex flex-col items-center justify-center gap-8 text-center">
+      <div className="w-32 h-32 rounded-full bg-muted flex items-center justify-center">
+        <Music className="w-16 h-16 text-muted-foreground" />
+      </div>
+      <div className="space-y-2">
+        <h2 className="text-2xl font-bold" data-testid="text-empty-title">
+          Nichts wird abgespielt
+        </h2>
+        <p className="text-muted-foreground text-lg" data-testid="text-empty-subtitle">
+          Starte einen Song in Spotify, um ihn hier zu sehen
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -148,123 +124,111 @@ function VinylPlayerView({ data }: { data: NowPlayingResponse }) {
     : 0;
 
   return (
-    <>
-      <style>{`
-        .vinyl-player-container {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 2rem;
-          width: 100%;
-          max-width: 600px;
-          padding: 1rem;
-        }
-
-        .vinyl-setup {
-          position: relative;
-          width: 100%;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          margin-bottom: 1rem;
-        }
-
-        .track-info {
-          text-align: center;
-          width: 100%;
-          max-width: 400px;
-        }
-
-        .track-name {
-          font-size: 1.5rem;
-          font-weight: 700;
-          margin-bottom: 0.5rem;
-          line-height: 1.3;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-        }
-
-        .artist-name {
-          font-size: 1.125rem;
-          color: hsl(var(--muted-foreground));
-          margin-bottom: 0.25rem;
-        }
-
-        .album-name {
-          font-size: 0.875rem;
-          color: hsl(var(--muted-foreground));
-          opacity: 0.75;
-        }
-
-        .progress-section {
-          width: 100%;
-          max-width: 400px;
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-        }
-
-        .time-labels {
-          display: flex;
-          justify-content: space-between;
-          font-size: 0.75rem;
-          color: hsl(var(--muted-foreground));
-        }
-
-        @media (max-width: 768px) {
-          .vinyl-player-container {
-            gap: 1.5rem;
-          }
-
-          .track-name {
-            font-size: 1.25rem;
-          }
-
-          .artist-name {
-            font-size: 1rem;
-          }
-        }
-      `}</style>
-
-      <div className="vinyl-player-container" data-testid="vinyl-player-view">
-        <div className="vinyl-setup">
-          <VinylDisc albumImage={albumImage} isPlaying={isPlaying} />
-          <Tonearm isPlaying={isPlaying} />
+    <div className="flex flex-col items-center gap-10 w-full max-w-2xl px-4">
+      {/* Album Artwork */}
+      <div className="relative w-full max-w-xs">
+        <div className="aspect-square rounded-3xl overflow-hidden shadow-2xl">
+          {albumImage ? (
+            <img 
+              src={albumImage} 
+              alt={track.album.name}
+              className={`w-full h-full object-cover transition-transform duration-300 ${isPlaying ? 'scale-105' : 'scale-100'}`}
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center">
+              <Music className="w-24 h-24 text-slate-500" />
+            </div>
+          )}
         </div>
-
-        <div className="track-info">
-          <h2 className="track-name" data-testid="text-track-name">
-            {track.name}
-          </h2>
-          <p className="artist-name" data-testid="text-artist-name">
-            {artistNames}
-          </p>
-          <p className="album-name" data-testid="text-album-name">
-            {track.album.name}
-          </p>
-        </div>
-
-        <PlayerControls
-          isPlaying={isPlaying}
-          isControlLoading={isControlLoading}
-          onPlay={() => playMutation.mutate()}
-          onPause={() => pauseMutation.mutate()}
-          onNext={() => nextMutation.mutate()}
-          onPrevious={() => previousMutation.mutate()}
-        />
-
-        <div className="progress-section">
-          <Progress value={progressPercent} data-testid="progress-bar" />
-          <div className="time-labels">
-            <span data-testid="text-current-time">{formatTime(progress_ms || 0)}</span>
-            <span data-testid="text-total-time">{formatTime(track.duration_ms)}</span>
-          </div>
+        
+        {/* Playback Indicator */}
+        <div className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
+          {isPlaying ? (
+            <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse" />
+          ) : (
+            <div className="w-3 h-3 bg-gray-400 rounded-full" />
+          )}
         </div>
       </div>
-    </>
+
+      {/* Track Information */}
+      <div className="flex flex-col items-center gap-2 w-full text-center">
+        <h2 
+          className="text-2xl md:text-3xl font-bold line-clamp-2" 
+          data-testid="text-track-name"
+        >
+          {track.name}
+        </h2>
+        <p 
+          className="text-lg text-muted-foreground" 
+          data-testid="text-artist-name"
+        >
+          {artistNames}
+        </p>
+        <p 
+          className="text-sm text-muted-foreground/70" 
+          data-testid="text-album-name"
+        >
+          {track.album.name}
+        </p>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="flex flex-col gap-2 w-full max-w-xs">
+        <Progress 
+          value={progressPercent} 
+          data-testid="progress-bar"
+          className="h-1"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground px-1">
+          <span data-testid="text-current-time">
+            {formatTime(progress_ms || 0)}
+          </span>
+          <span data-testid="text-total-time">
+            {formatTime(track.duration_ms)}
+          </span>
+        </div>
+      </div>
+
+      {/* Player Controls */}
+      <div className="flex items-center gap-4 md:gap-6">
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={() => previousMutation.mutate()}
+          disabled={isControlLoading}
+          className="hover-elevate"
+          data-testid="button-previous"
+        >
+          <SkipBack className="w-5 h-5" />
+        </Button>
+
+        <Button
+          size="lg"
+          onClick={() => isPlaying ? pauseMutation.mutate() : playMutation.mutate()}
+          disabled={isControlLoading}
+          className="w-16 h-16 rounded-full hover-elevate"
+          data-testid={isPlaying ? "button-pause" : "button-play"}
+        >
+          {isPlaying ? (
+            <Pause className="w-7 h-7 fill-current" />
+          ) : (
+            <Play className="w-7 h-7 fill-current ml-1" />
+          )}
+        </Button>
+
+        <Button
+          size="icon"
+          variant="outline"
+          onClick={() => nextMutation.mutate()}
+          disabled={isControlLoading}
+          className="hover-elevate"
+          data-testid="button-next"
+        >
+          <SkipForward className="w-5 h-5" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -300,21 +264,17 @@ export default function Player() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="flex items-center gap-2 p-4 md:p-6 shrink-0">
+      <header className="flex items-center gap-3 p-4 md:p-6 shrink-0 border-b border-border/50">
         <HamburgerMenu />
-        <SiSpotify className="w-5 h-5 md:w-6 md:h-6 text-primary" />
-        <span className="font-semibold text-base md:text-lg">Luna Vinyl-Player</span>
+        <SiSpotify className="w-6 h-6 md:w-7 md:h-7 text-green-500" />
+        <span className="font-semibold text-lg md:text-xl">Luna Player</span>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-20 md:pb-8">
+      <main className="flex-1 flex flex-col items-center justify-center p-6 md:p-12">
         {!spotifyAuthenticated && <SpotifyLoginCard />}
-
         {spotifyAuthenticated && isLoading && <LoadingState />}
-
-        {spotifyAuthenticated && error && !isAuthError && <ErrorState />}
-
-        {spotifyAuthenticated && !isLoading && !error && !data && <ErrorState />}
-
+        {spotifyAuthenticated && error && !isAuthError && <EmptyState />}
+        {spotifyAuthenticated && !isLoading && !error && !data && <EmptyState />}
         {spotifyAuthenticated && !isLoading && !error && data && <VinylPlayerView data={data} />}
       </main>
 
