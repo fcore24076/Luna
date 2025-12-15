@@ -17,6 +17,7 @@ export function useSpotifyWebSocket(enabled: boolean) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [spotifyAccessError, setSpotifyAccessError] = useState<string | null>(null);
 
   const connect = useCallback(async () => {
     if (!enabled || wsRef.current?.readyState === WebSocket.OPEN) {
@@ -52,6 +53,10 @@ export function useSpotifyWebSocket(enabled: boolean) {
           console.error('WebSocket auth error:', data.message);
           setIsConnected(false);
         }
+        
+        if (data.type === 'spotify-access-error') {
+          setSpotifyAccessError(data.message || 'Spotify-Zugriffsfehler');
+        }
       } catch (error) {
         console.error('WebSocket message parse error:', error);
       }
@@ -79,6 +84,10 @@ export function useSpotifyWebSocket(enabled: boolean) {
     }
   }, []);
 
+  const clearSpotifyAccessError = useCallback(() => {
+    setSpotifyAccessError(null);
+  }, []);
+
   useEffect(() => {
     if (enabled) {
       connect();
@@ -95,5 +104,5 @@ export function useSpotifyWebSocket(enabled: boolean) {
     };
   }, [connect, enabled]);
 
-  return { isConnected, requestRefresh };
+  return { isConnected, requestRefresh, spotifyAccessError, clearSpotifyAccessError };
 }

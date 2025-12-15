@@ -102,6 +102,14 @@ async function fetchAndBroadcastNowPlaying(userId: string, force: boolean = fals
     broadcastToUser(userId, { type: 'now-playing', data: response });
   } catch (error: any) {
     console.error(`WebSocket poll error for ${userId}:`, error.message);
+    
+    // Check if user is not registered in Spotify Developer Dashboard
+    if (error.message?.includes('not be registered') || error.message?.includes('Bad OAuth')) {
+      broadcastToUser(userId, { 
+        type: 'spotify-access-error', 
+        message: 'Dein Spotify-Konto ist nicht für diese App freigegeben.' 
+      });
+    }
   }
 }
 
@@ -1301,6 +1309,29 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Create event error:", error.message);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Spotify access request - public endpoint
+  app.post("/api/spotify-access-request", async (req, res) => {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ error: "E-Mail-Adresse ist erforderlich" });
+    }
+    
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: "Ungültige E-Mail-Adresse" });
+    }
+    
+    try {
+      const { sendSpotifyAccessRequest } = await import("./resend");
+      await sendSpotifyAccessRequest(email);
+      res.json({ success: true, message: "Freischaltungsanfrage gesendet" });
+    } catch (error: any) {
+      console.error("Spotify access request error:", error.message);
+      res.status(500).json({ error: "Fehler beim Senden der Anfrage" });
     }
   });
 

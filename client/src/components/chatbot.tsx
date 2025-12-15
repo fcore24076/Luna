@@ -7,6 +7,7 @@ import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_17
 import spotifyLogo from "@assets/spotifylogo_1765470218386.png";
 import type { NowPlayingResponse } from "@shared/types";
 import { HamburgerMenu } from "@/components/hamburger-menu";
+import { useSpotifyWebSocket } from "@/hooks/use-spotify-websocket";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +19,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface CalendarEventInfo {
   name: string;
@@ -113,13 +125,31 @@ export function Chatbot() {
   const [isListening, setIsListening] = useState(false);
   const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
   const [showControls, setShowControls] = useState(false);
+  const [accessRequestEmail, setAccessRequestEmail] = useState("");
+  const [accessRequestSent, setAccessRequestSent] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
 
+  const { spotifyAccessError, clearSpotifyAccessError } = useSpotifyWebSocket(true);
+
   const { data: nowPlaying } = useQuery<NowPlayingResponse>({
     queryKey: ["/api/now-playing"],
     refetchInterval: 3000,
+  });
+
+  const spotifyAccessRequestMutation = useMutation({
+    mutationFn: async (email: string) => {
+      const res = await apiRequest("POST", "/api/spotify-access-request", { email });
+      return res.json();
+    },
+    onSuccess: () => {
+      setAccessRequestSent(true);
+      setAccessRequestEmail("");
+    },
+    onError: (error: Error) => {
+      console.error("Spotify access request failed:", error);
+    },
   });
 
   const playMutation = useMutation({
@@ -1277,6 +1307,101 @@ export function Chatbot() {
           </div>
         </main>
       </div>
+      
+      <Dialog 
+        open={!!spotifyAccessError && !accessRequestSent} 
+        onOpenChange={(open) => {
+          if (!open) {
+            clearSpotifyAccessError();
+            setAccessRequestSent(false);
+          }
+        }}
+      >
+        <DialogContent className="luna-spotify-access-dialog" data-testid="dialog-spotify-access">
+          <DialogHeader>
+            <DialogTitle>Spotify-Zugriff erforderlich</DialogTitle>
+            <DialogDescription>
+              Diese App befindet sich noch im Entwicklungsmodus. Um Spotify zu nutzen, muss dein Konto erst freigeschaltet werden.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="spotify-email">Deine Spotify E-Mail-Adresse</Label>
+              <Input
+                id="spotify-email"
+                type="email"
+                placeholder="deine@email.com"
+                value={accessRequestEmail}
+                onChange={(e) => setAccessRequestEmail(e.target.value)}
+                required
+                data-testid="input-spotify-email"
+              />
+              <p className="text-sm text-muted-foreground">
+                Wichtig: Die E-Mail muss mit einem Spotify Premium Konto verbunden sein.
+              </p>
+              {spotifyAccessRequestMutation.isError && (
+                <p className="text-sm text-destructive" data-testid="text-spotify-request-error">
+                  Fehler beim Senden der Anfrage. Bitte versuche es erneut.
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                clearSpotifyAccessError();
+              }}
+              data-testid="button-cancel-spotify-access"
+            >
+              Abbrechen
+            </Button>
+            <Button
+              onClick={() => {
+                const email = accessRequestEmail.trim();
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (email && emailRegex.test(email)) {
+                  spotifyAccessRequestMutation.mutate(email);
+                }
+              }}
+              disabled={!accessRequestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accessRequestEmail.trim()) || spotifyAccessRequestMutation.isPending}
+              data-testid="button-send-spotify-access"
+            >
+              {spotifyAccessRequestMutation.isPending ? "Wird gesendet..." : "Freischaltung anfragen"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog 
+        open={accessRequestSent} 
+        onOpenChange={(open) => {
+          if (!open) {
+            setAccessRequestSent(false);
+            clearSpotifyAccessError();
+          }
+        }}
+      >
+        <DialogContent className="luna-spotify-access-dialog" data-testid="dialog-spotify-access-success">
+          <DialogHeader>
+            <DialogTitle>Anfrage gesendet</DialogTitle>
+            <DialogDescription>
+              Deine Freischaltungsanfrage wurde erfolgreich gesendet. Du wirst benachrichtigt, sobald dein Spotify-Konto freigeschaltet wurde.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setAccessRequestSent(false);
+                clearSpotifyAccessError();
+              }}
+              data-testid="button-close-spotify-success"
+            >
+              Verstanden
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
