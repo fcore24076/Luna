@@ -9,6 +9,7 @@ import Setup from "@/pages/setup";
 import Settings from "@/pages/settings";
 import WhatsNew from "@/pages/whats-new";
 import Datenschutz from "@/pages/datenschutz";
+import Player from "@/pages/player";
 import { CookieBanner } from "@/components/cookie-banner";
 
 function Router() {
@@ -16,6 +17,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/setup" component={Setup} />
+      <Route path="/player" component={Player} />
       <Route path="/settings" component={Settings} />
       <Route path="/whats-new" component={WhatsNew} />
       <Route path="/datenschutz" component={Datenschutz} />
