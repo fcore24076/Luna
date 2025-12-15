@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import ReactMarkdown from "react-markdown";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 import spotifyLogo from "@assets/spotifylogo_1765470218386.png";
 import type { NowPlayingResponse } from "@shared/types";
@@ -501,6 +502,95 @@ export function Chatbot() {
           display: flex;
           align-items: flex-start;
           gap: 0.5rem;
+        }
+        
+        .luna-markdown-content {
+          flex: 1;
+          min-width: 0;
+        }
+        
+        .luna-markdown-content p {
+          margin: 0;
+        }
+        
+        .luna-markdown-content p + p {
+          margin-top: 0.5rem;
+        }
+        
+        .luna-markdown-content strong {
+          font-weight: 600;
+          color: var(--primary-light);
+        }
+        
+        .luna-markdown-content em {
+          font-style: italic;
+        }
+        
+        .luna-markdown-content ul,
+        .luna-markdown-content ol {
+          margin: 0.5rem 0;
+          padding-left: 1.5rem;
+        }
+        
+        .luna-markdown-content li {
+          margin: 0.25rem 0;
+        }
+        
+        .luna-markdown-content code {
+          background: rgba(0, 0, 0, 0.3);
+          padding: 0.1rem 0.4rem;
+          border-radius: 4px;
+          font-family: 'SF Mono', 'Fira Code', monospace;
+          font-size: 0.9em;
+        }
+        
+        .luna-markdown-content pre {
+          background: rgba(0, 0, 0, 0.3);
+          padding: 0.75rem;
+          border-radius: 8px;
+          overflow-x: auto;
+          margin: 0.5rem 0;
+        }
+        
+        .luna-markdown-content pre code {
+          background: none;
+          padding: 0;
+        }
+        
+        .luna-markdown-content h1,
+        .luna-markdown-content h2,
+        .luna-markdown-content h3 {
+          margin: 0.75rem 0 0.5rem 0;
+          font-weight: 600;
+        }
+        
+        .luna-markdown-content h1 { font-size: 1.3em; }
+        .luna-markdown-content h2 { font-size: 1.15em; }
+        .luna-markdown-content h3 { font-size: 1.05em; }
+        
+        .luna-markdown-content table {
+          border-collapse: collapse;
+          margin: 0.5rem 0;
+          width: 100%;
+        }
+        
+        .luna-markdown-content th,
+        .luna-markdown-content td {
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          padding: 0.5rem;
+          text-align: left;
+        }
+        
+        .luna-markdown-content th {
+          background: rgba(255, 255, 255, 0.1);
+          font-weight: 600;
+        }
+        
+        .luna-markdown-content blockquote {
+          border-left: 3px solid var(--primary-color);
+          margin: 0.5rem 0;
+          padding-left: 1rem;
+          color: var(--text-light);
         }
         
         .luna-calendar-icon {
@@ -1036,7 +1126,9 @@ export function Chatbot() {
                           </svg>
                         </span>
                       )}
-                      <span>{msg.content}</span>
+                      <div className="luna-markdown-content">
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      </div>
                     </div>
                     {msg.calendarEvent && (
                       <a 
