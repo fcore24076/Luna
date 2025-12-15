@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import lunaAvatar from "@assets/WhatsApp_Bild_2025-11-22_um_12.55.16_c8e74e8f_1765468057709.jpg";
 import spotifyLogo from "@assets/spotifylogo_1765470218386.png";
 import type { NowPlayingResponse } from "@shared/types";
@@ -1127,7 +1128,7 @@ export function Chatbot() {
                         </span>
                       )}
                       <div className="luna-markdown-content">
-                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                       </div>
                     </div>
                     {msg.calendarEvent && (
