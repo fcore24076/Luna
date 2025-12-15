@@ -313,6 +313,8 @@ export default function Player() {
 
         {spotifyAuthenticated && error && !isAuthError && <ErrorState />}
 
+        {spotifyAuthenticated && !isLoading && !error && !data && <ErrorState />}
+
         {spotifyAuthenticated && !isLoading && !error && data && <VinylPlayerView data={data} />}
       </main>
 
