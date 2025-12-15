@@ -196,7 +196,7 @@ const spotifyTools = [
             description: "Der Name des Songs den der Nutzer hören möchte"
           },
           artist_name: {
-            type: "string",
+            type: ["string", "null"],
             description: "Optional: Der Name des Künstlers/der Band"
           }
         },
@@ -217,7 +217,7 @@ const spotifyTools = [
             description: "Der Name des Songs der zur Warteschlange hinzugefügt werden soll"
           },
           artist_name: {
-            type: "string",
+            type: ["string", "null"],
             description: "Optional: Der Name des Künstlers/der Band"
           }
         },
