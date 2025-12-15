@@ -124,7 +124,26 @@ export default function Datenschutz() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">9. Cookie-Einstellungen</h2>
+          <h2 className="text-lg font-semibold">9. Hinweis zu KI-generierten Inhalten</h2>
+          <p className="text-muted-foreground">
+            Luna ist ein KI-gestützter Assistent, der auf Large Language Model (LLM) Technologie basiert. 
+            Trotz sorgfältiger Entwicklung können die von Luna generierten Antworten unvollständig, 
+            ungenau oder fehlerhaft sein.
+          </p>
+          <p className="text-muted-foreground">
+            <strong>Haftungsausschluss:</strong> Der Betreiber dieser Anwendung übernimmt keine Gewähr für die 
+            Richtigkeit, Vollständigkeit oder Aktualität der von Luna bereitgestellten Informationen. 
+            Die Nutzung der KI-generierten Inhalte erfolgt auf eigene Verantwortung des Nutzers. 
+            Eine Haftung für Schäden, die durch die Verwendung oder das Vertrauen auf diese Informationen entstehen, 
+            ist ausgeschlossen, soweit gesetzlich zulässig.
+          </p>
+          <p className="text-muted-foreground">
+            Wir empfehlen, wichtige Informationen stets durch unabhängige Quellen zu verifizieren.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">10. Cookie-Einstellungen</h2>
           <p className="text-muted-foreground">
             Sie können Ihre Cookie-Einstellungen jederzeit ändern:
           </p>
@@ -141,9 +160,9 @@ export default function Datenschutz() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">10. Aktualität dieser Datenschutzerklärung</h2>
+          <h2 className="text-lg font-semibold">11. Aktualität dieser Datenschutzerklärung</h2>
           <p className="text-muted-foreground">
-            Diese Datenschutzerklärung wurde zuletzt am 12. Dezember 2025 aktualisiert.
+            Diese Datenschutzerklärung wurde zuletzt am 15. Dezember 2025 aktualisiert.
           </p>
         </section>
 
