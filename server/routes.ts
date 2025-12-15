@@ -936,6 +936,7 @@ export async function registerRoutes(
       let finalResponse = response;
       let usedCalendar = false;
       let calendarEvent: { name: string; date: string; time: string; link: string } | null = null;
+      let trackInfo: { name: string; artist: string; albumCover?: string } | null = null;
       
       for (const toolCall of toolCalls) {
         try {
@@ -970,6 +971,11 @@ export async function registerRoutes(
                   
                 executedActions.push("play_song");
                 finalResponse = `Ich spiele jetzt "${result.trackName}" von ${result.artistName}!`;
+                trackInfo = {
+                  name: result.trackName,
+                  artist: result.artistName,
+                  albumCover: result.albumCover
+                };
               }
               break;
             case "add_to_queue":
@@ -1119,6 +1125,7 @@ export async function registerRoutes(
         actionError,
         usedCalendar,
         calendarEvent,
+        trackInfo,
       });
     } catch (error: any) {
       console.error("Chat error:", error.message);

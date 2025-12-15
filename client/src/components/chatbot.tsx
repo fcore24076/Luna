@@ -45,6 +45,7 @@ interface ChatResponse {
   actionError: string | null;
   usedCalendar?: boolean;
   calendarEvent?: CalendarEventInfo;
+  trackInfo?: { name: string; artist: string; albumCover?: string };
 }
 
 interface DbChatMessage {
@@ -161,35 +162,31 @@ export function Chatbot() {
     chatMutation.mutate(messageText.trim());
   }, []);
 
-  const [pendingAlbumMessageId, setPendingAlbumMessageId] = useState<number | null>(null);
-  
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
       const res = await apiRequest("POST", "/api/chat", { message });
       return res.json() as Promise<ChatResponse>;
     },
     onSuccess: (data) => {
-      const messageId = Date.now();
-      const playSongExecuted = data.actionExecuted && data.executedActions?.includes("play_song");
-      
       setMessages((prev) => [
         ...prev,
         {
-          id: messageId,
+          id: Date.now(),
           role: "assistant",
           content: data.response,
           timestamp: "Jetzt",
           usedCalendar: data.usedCalendar,
           calendarEvent: data.calendarEvent,
+          albumCover: data.trackInfo?.albumCover,
+          trackInfo: data.trackInfo ? {
+            name: data.trackInfo.name,
+            artist: data.trackInfo.artist
+          } : undefined,
         },
       ]);
       
       if (data.actionExecuted) {
         queryClient.invalidateQueries({ queryKey: ["/api/now-playing"] });
-      }
-      
-      if (playSongExecuted) {
-        setPendingAlbumMessageId(messageId);
       }
     },
     onError: () => {
@@ -204,26 +201,6 @@ export function Chatbot() {
       ]);
     },
   });
-  
-  useEffect(() => {
-    if (pendingAlbumMessageId && nowPlaying?.track) {
-      setMessages((prev) => 
-        prev.map((msg) => 
-          msg.id === pendingAlbumMessageId 
-            ? {
-                ...msg,
-                albumCover: nowPlaying.track?.album.images[0]?.url,
-                trackInfo: nowPlaying.track ? {
-                  name: nowPlaying.track.name,
-                  artist: nowPlaying.track.artists.map(a => a.name).join(", ")
-                } : undefined
-              }
-            : msg
-        )
-      );
-      setPendingAlbumMessageId(null);
-    }
-  }, [pendingAlbumMessageId, nowPlaying]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)) {

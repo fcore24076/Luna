@@ -205,7 +205,7 @@ export async function spotifyApiRequest(userId: string, endpoint: string, method
   }
 }
 
-export async function searchAndPlayTrack(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
+export async function searchAndPlayTrack(userId: string, query: string): Promise<{ trackName: string; artistName: string; albumCover?: string }> {
   let tokenData = await loadTokenFromDb(userId);
   if (!tokenData) {
     throw new Error('Not authenticated - please login with Spotify');
@@ -257,7 +257,8 @@ export async function searchAndPlayTrack(userId: string, query: string): Promise
   
   return {
     trackName: track.name,
-    artistName: track.artists.map((a: { name: string }) => a.name).join(', ')
+    artistName: track.artists.map((a: { name: string }) => a.name).join(', '),
+    albumCover: track.album?.images?.[0]?.url
   };
 }
 
@@ -396,7 +397,7 @@ async function getOrCreateLunaPlaylist(userId: string, accessToken: string): Pro
   return newPlaylist.id;
 }
 
-export async function searchAndPlayTrackWithAutoplay(userId: string, query: string): Promise<{ trackName: string; artistName: string }> {
+export async function searchAndPlayTrackWithAutoplay(userId: string, query: string): Promise<{ trackName: string; artistName: string; albumCover?: string }> {
   // Generiere einzigartige Request-ID für diesen Aufruf
   const thisRequestId = ++globalRequestId;
   
@@ -514,7 +515,8 @@ export async function searchAndPlayTrackWithAutoplay(userId: string, query: stri
   
   return {
     trackName: track.name,
-    artistName: track.artists.map((a: { name: string }) => a.name).join(', ')
+    artistName: track.artists.map((a: { name: string }) => a.name).join(', '),
+    albumCover: track.album?.images?.[0]?.url
   };
 }
 
