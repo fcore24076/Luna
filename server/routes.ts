@@ -454,20 +454,40 @@ async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMe
 
   // Get current date and time in German format with German timezone
   const now = new Date();
-  const currentDateTime = now.toLocaleString("de-DE", { 
+  const currentDateTime = now.toLocaleString("de-DE", {
     timeZone: "Europe/Berlin",
-    weekday: "long", 
-    year: "numeric", 
-    month: "long", 
+    weekday: "long",
+    year: "numeric",
+    month: "long",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit"
   });
 
+  // Get currently playing song if available
+  let currentSongInfo = "";
+  if (userId) {
+    try {
+      if (await isSpotifyAuthenticated(userId)) {
+        const spotify = await getSpotifyClient(userId);
+        const playbackState = await spotify.player.getCurrentlyPlayingTrack();
+
+        if (playbackState && playbackState.item && playbackState.currently_playing_type === 'track') {
+          const track = playbackState.item as any;
+          const artistNames = track.artists.map((artist: any) => artist.name).join(", ");
+          const isPlaying = playbackState.is_playing ? "läuft gerade" : "ist pausiert";
+          currentSongInfo = `\nAktueller Song: "${track.name}" von ${artistNames} ${isPlaying}`;
+        }
+      }
+    } catch (error) {
+      console.error("Failed to fetch current song:", error);
+    }
+  }
+
   const systemPrompt = `Du bist Luna eine 16 jährige teenagerin die musik liebt und Spotify tollfindet. Du sprichst Deutsch.
 du sprichst halt wie ein teenager
 
-Aktuelles Datum und Uhrzeit: ${currentDateTime}
+Aktuelles Datum und Uhrzeit: ${currentDateTime}${currentSongInfo}
 
 WICHTIG - Erinnerungen (Memory):
 - Du kannst dir Dinge über den Nutzer merken! Nutze memory_create wenn der Nutzer persönliche Infos teilt (Lieblingsfarbe, Hobbys, Geburtstag, Vorlieben, etc.)
