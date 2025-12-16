@@ -576,6 +576,17 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}${memoryInfo}`
       }
       
       toolCalls.push({ action: `calendar_${action}`, args });
+    } else if (fnName.startsWith("memory_")) {
+      const action = fnName.replace("memory_", "");
+      let args: any;
+      
+      try {
+        args = JSON.parse(toolCall.arguments);
+      } catch {
+        args = undefined;
+      }
+      
+      toolCalls.push({ action: `memory_${action}`, args });
     }
   }
   
