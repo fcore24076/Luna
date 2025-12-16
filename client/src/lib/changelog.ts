@@ -8,6 +8,18 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2025-12-16",
+    title: "Memory & Vinyl Player",
+    description: "Luna kann sich jetzt an eure Gespräche erinnern und präsentiert einen neuen Vinyl Player!",
+    changes: [
+      "Memory-Funktion: Luna merkt sich wichtige Details aus euren Unterhaltungen",
+      "Memory-Seite: Sieh dir an, was Luna sich gemerkt hat",
+      "Vinyl Player: Neues retro-inspiriertes Design für die Musikwiedergabe",
+      "Verbesserte Personalisierung durch kontextbasiertes Gedächtnis",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2025-12-12",
     title: "Autoplay & Warteschlange",
