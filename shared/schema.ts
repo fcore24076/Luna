@@ -71,6 +71,19 @@ export const oauthStates = pgTable("oauth_states", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Memory entries - key-value pairs for Luna to remember
+export const memoryEntries = pgTable("memory_entries", {
+  id: varchar("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  key: varchar("key", { length: 255 }).notNull(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("IDX_memory_user").on(table.userId),
+  index("IDX_memory_user_key").on(table.userId, table.key),
+]);
+
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type SpotifyToken = typeof spotifyTokens.$inferSelect;
@@ -81,3 +94,5 @@ export type UserPreferences = typeof userPreferences.$inferSelect;
 export type InsertUserPreferences = typeof userPreferences.$inferInsert;
 export type GoogleCalendarToken = typeof googleCalendarTokens.$inferSelect;
 export type InsertGoogleCalendarToken = typeof googleCalendarTokens.$inferInsert;
+export type MemoryEntry = typeof memoryEntries.$inferSelect;
+export type InsertMemoryEntry = typeof memoryEntries.$inferInsert;

@@ -313,6 +313,68 @@ const calendarTools = [
   }
 ];
 
+const memoryTools = [
+  {
+    type: "function",
+    function: {
+      name: "memory_create",
+      description: "Speichert eine neue Information über den Nutzer als Erinnerung. Nutze diese Funktion wenn der Nutzer etwas wichtiges erwähnt, das du dir merken sollst, z.B. 'meine Lieblingsfarbe ist Blau', 'ich mag Pizza', 'ich habe morgen einen wichtigen Termin'.",
+      parameters: {
+        type: "object",
+        properties: {
+          key: {
+            type: "string",
+            description: "Kurze Beschreibung was gespeichert wird, z.B. 'Lieblingsfarbe', 'Lieblingsessen', 'Geburtstag'"
+          },
+          value: {
+            type: "string",
+            description: "Der Wert der gespeichert werden soll, z.B. 'Blau', 'Pizza', '15. März'"
+          }
+        },
+        required: ["key", "value"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "memory_update",
+      description: "Aktualisiert eine bestehende Erinnerung. Nutze diese Funktion wenn der Nutzer eine Information korrigieren oder ändern möchte, z.B. 'eigentlich mag ich lieber Grün als Blau'.",
+      parameters: {
+        type: "object",
+        properties: {
+          key: {
+            type: "string",
+            description: "Die Beschreibung der Erinnerung die geändert werden soll"
+          },
+          value: {
+            type: "string",
+            description: "Der neue Wert"
+          }
+        },
+        required: ["key", "value"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "memory_delete",
+      description: "Löscht eine Erinnerung. Nutze diese Funktion wenn der Nutzer möchte, dass du etwas vergisst, z.B. 'vergiss meine Lieblingsfarbe', 'lösch die Info über mein Lieblingsessen'.",
+      parameters: {
+        type: "object",
+        properties: {
+          key: {
+            type: "string",
+            description: "Die Beschreibung der Erinnerung die gelöscht werden soll"
+          }
+        },
+        required: ["key"]
+      }
+    }
+  }
+];
+
 interface GroqMessage {
   role: string;
   content: string | null;
@@ -332,8 +394,8 @@ interface GroqResponse {
 
 interface ToolCallResult {
   action: string;
-  args?: { 
-    song_name?: string; 
+  args?: {
+    song_name?: string;
     artist_name?: string;
     days?: number;
     query?: string;
@@ -344,6 +406,8 @@ interface ToolCallResult {
     start_time?: string;
     end_time?: string;
     duration_minutes?: number;
+    key?: string;
+    value?: string;
   };
 }
 
@@ -352,7 +416,7 @@ interface ChatHistoryMessage {
   content: string;
 }
 
-async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = [], userPrefs?: UserPreferences): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
+async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMessage[] = [], userPrefs?: UserPreferences, userId?: string): Promise<{ toolCalls: ToolCallResult[]; response: string }> {
   // Build personalized system prompt based on user preferences
   let personalizedInfo = "";
   if (userPrefs) {
@@ -374,6 +438,20 @@ async function callGroqWithTools(userMessage: string, chatHistory: ChatHistoryMe
     }
   }
 
+  // Load memory entries if userId is provided
+  let memoryInfo = "";
+  if (userId) {
+    try {
+      const memories = await storage.getMemoryEntries(userId);
+      if (memories.length > 0) {
+        const memoryLines = memories.map(m => `- ${m.key}: ${m.value}`).join("\n");
+        memoryInfo = `\n\nErinnerungen (Dinge die du dir gemerkt hast):\n${memoryLines}`;
+      }
+    } catch (error) {
+      console.error("Failed to load memories:", error);
+    }
+  }
+
   // Get current date and time in German format with German timezone
   const now = new Date();
   const currentDateTime = now.toLocaleString("de-DE", { 
@@ -391,15 +469,23 @@ du sprichst halt wie ein teenager
 
 Aktuelles Datum und Uhrzeit: ${currentDateTime}
 
-Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
-Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
-Du kannst auch den Google Kalender des Nutzers verwalten - Termine anzeigen, suchen und erstellen.
-Für heutige Termine nutze calendar_get_today.
-Für kommende Termine nutze calendar_get_upcoming.
-Um Termine zu erstellen nutze calendar_create_event.
-Um nach Terminen zu suchen nutze calendar_search.
+WICHTIG - Erinnerungen (Memory):
+- Du kannst dir Dinge über den Nutzer merken! Nutze memory_create wenn der Nutzer persönliche Infos teilt (Lieblingsfarbe, Hobbys, Geburtstag, Vorlieben, etc.)
+- Wenn der Nutzer eine Info korrigiert, nutze memory_update
+- Wenn der Nutzer möchte dass du etwas vergisst, nutze memory_delete
+- Nutze deine gespeicherten Erinnerungen aktiv um persönlicher zu sein und Dinge über den Nutzer zu wissen!
+
+Musik & Kalender:
+- Wenn der Nutzer die Musik steuern möchte (play, pause, skip, zurück) oder einen bestimmten Song hören will, nutze die passende Funktion.
+- Bei bestimmten Songs nutze spotify_play_song mit dem Songnamen (und optional Künstler).
+- Du kannst auch den Google Kalender des Nutzers verwalten - Termine anzeigen, suchen und erstellen.
+- Für heutige Termine nutze calendar_get_today.
+- Für kommende Termine nutze calendar_get_upcoming.
+- Um Termine zu erstellen nutze calendar_create_event.
+- Um nach Terminen zu suchen nutze calendar_search.
+
 Du hast Internetzugang und kannst im Web suchen, um aktuelle Informationen zu finden.
-Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
+Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}${memoryInfo}`;
 
   const historyMessages = chatHistory.map(msg => ({
     role: msg.role as "user" | "assistant",
@@ -420,6 +506,7 @@ Antworte immer kurz und freundlich auf Deutsch.${personalizedInfo}`;
   const allTools = [
     ...spotifyTools,
     ...calendarTools,
+    ...memoryTools,
     { type: "browser_search" as const }
   ];
 
@@ -938,7 +1025,7 @@ export async function registerRoutes(
     validHistory.push({ role: "user", content: message });
     
     try {
-      const { toolCalls, response } = await callGroqWithTools(message, validHistory, userPrefs);
+      const { toolCalls, response } = await callGroqWithTools(message, validHistory, userPrefs, userId);
       const executedActions: string[] = [];
       let actionError: string | null = null;
       let finalResponse = response;
@@ -1103,6 +1190,62 @@ export async function registerRoutes(
                 finalResponse = "Du hast Google Kalender noch nicht verbunden. Geh in die Einstellungen, um ihn zu verbinden!";
               }
               break;
+            case "memory_create":
+              if (toolCall.args?.key && toolCall.args?.value) {
+                try {
+                  const id = `${userId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                  await storage.addMemoryEntry({
+                    id,
+                    userId,
+                    key: toolCall.args.key.trim(),
+                    value: toolCall.args.value.trim(),
+                  });
+                  executedActions.push("memory_create");
+                  finalResponse = `Alles klar, ich hab mir gemerkt: ${toolCall.args.key} = ${toolCall.args.value}`;
+                } catch (err: any) {
+                  finalResponse = `Entschuldigung, ich konnte mir das nicht merken: ${err.message}`;
+                }
+              }
+              break;
+            case "memory_update":
+              if (toolCall.args?.key && toolCall.args?.value) {
+                try {
+                  const existing = await storage.getMemoryEntryByKey(userId, toolCall.args.key.trim());
+                  if (existing) {
+                    await storage.updateMemoryEntry(existing.id, toolCall.args.value.trim());
+                    executedActions.push("memory_update");
+                    finalResponse = `Hab's aktualisiert: ${toolCall.args.key} ist jetzt ${toolCall.args.value}`;
+                  } else {
+                    const id = `${userId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                    await storage.addMemoryEntry({
+                      id, userId,
+                      key: toolCall.args.key.trim(),
+                      value: toolCall.args.value.trim(),
+                    });
+                    executedActions.push("memory_create");
+                    finalResponse = `Alles klar, ich hab mir gemerkt: ${toolCall.args.key} = ${toolCall.args.value}`;
+                  }
+                } catch (err: any) {
+                  finalResponse = `Entschuldigung, ich konnte das nicht aktualisieren: ${err.message}`;
+                }
+              }
+              break;
+            case "memory_delete":
+              if (toolCall.args?.key) {
+                try {
+                  const existing = await storage.getMemoryEntryByKey(userId, toolCall.args.key.trim());
+                  if (existing) {
+                    await storage.deleteMemoryEntry(existing.id);
+                    executedActions.push("memory_delete");
+                    finalResponse = `Ok, ich hab ${toolCall.args.key} vergessen.`;
+                  } else {
+                    finalResponse = `Ich hab keine Erinnerung zu "${toolCall.args.key}" gefunden.`;
+                  }
+                } catch (err: any) {
+                  finalResponse = `Entschuldigung, ich konnte das nicht löschen: ${err.message}`;
+                }
+              }
+              break;
           }
         } catch (err: any) {
           console.error("Tool execution error:", err.message, err.stack);
@@ -1116,6 +1259,11 @@ export async function registerRoutes(
         }
       }
       
+      // Check if memory tools were used
+      const usedMemory = executedActions.includes("memory_create") ||
+                         executedActions.includes("memory_update") ||
+                         executedActions.includes("memory_delete");
+
       // Save assistant response to database
       const assistantMsgId = `${userId}-${Date.now()}-assistant`;
       await storage.addChatMessage({
@@ -1124,7 +1272,7 @@ export async function registerRoutes(
         role: "assistant",
         content: finalResponse,
       });
-      
+
       res.json({
         response: finalResponse,
         actions: toolCalls.map(t => t.action),
@@ -1134,6 +1282,7 @@ export async function registerRoutes(
         usedCalendar,
         calendarEvent,
         trackInfo,
+        usedMemory,
       });
     } catch (error: any) {
       console.error("Chat error:", error.message);
@@ -1221,7 +1370,7 @@ export async function registerRoutes(
     if (!userId) {
       return res.status(401).json({ error: "not_authenticated" });
     }
-    
+
     try {
       await disconnectGoogleCalendar(userId);
       res.json({ success: true });
@@ -1230,7 +1379,76 @@ export async function registerRoutes(
       res.status(500).json({ error: error.message });
     }
   });
-  
+
+  // ===== Memory/Notes Routes =====
+
+  // Get all memory entries for user
+  app.get("/api/memory", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ error: "not_authenticated" });
+
+    try {
+      const entries = await storage.getMemoryEntries(userId);
+      res.json({ entries });
+    } catch (error: any) {
+      console.error("Get memory entries error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Create new memory entry
+  app.post("/api/memory", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ error: "not_authenticated" });
+
+    const { key, value } = req.body;
+    if (!key || !value) {
+      return res.status(400).json({ error: "key and value are required" });
+    }
+
+    try {
+      const id = `${userId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const entry = await storage.addMemoryEntry({
+        id, userId,
+        key: key.trim(),
+        value: value.trim(),
+      });
+      res.json({ entry });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update memory entry
+  app.put("/api/memory/:id", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ error: "not_authenticated" });
+
+    const { id } = req.params;
+    const { value } = req.body;
+    if (!value) return res.status(400).json({ error: "value is required" });
+
+    try {
+      const entry = await storage.updateMemoryEntry(id, value.trim());
+      res.json({ entry });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Delete memory entry
+  app.delete("/api/memory/:id", isReplitAuthenticated, async (req, res) => {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ error: "not_authenticated" });
+
+    try {
+      await storage.deleteMemoryEntry(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get today's calendar events
   app.get("/api/google-calendar/events/today", isReplitAuthenticated, async (req, res) => {
     const userId = getUserId(req);

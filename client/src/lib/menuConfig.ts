@@ -1,4 +1,4 @@
-import { Settings, Sparkles, Home, LogOut, Shield, Disc3 } from "lucide-react";
+import { Settings, Sparkles, Home, LogOut, Shield, Disc3, Brain } from "lucide-react";
 
 export interface MenuItem {
   id: string;
@@ -26,6 +26,12 @@ export const menuItems: MenuItem[] = [
     label: "Einstellungen",
     path: "/settings",
     icon: Settings,
+  },
+  {
+    id: "memory",
+    label: "Erinnerungen",
+    path: "/memory",
+    icon: Brain,
   },
   {
     id: "whats-new",

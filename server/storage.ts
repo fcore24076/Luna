@@ -1,6 +1,6 @@
-import { users, chatMessages, userPreferences, type User, type UpsertUser, type ChatMessage, type InsertChatMessage, type UserPreferences, type InsertUserPreferences } from "@shared/schema";
+import { users, chatMessages, userPreferences, memoryEntries, type User, type UpsertUser, type ChatMessage, type InsertChatMessage, type UserPreferences, type InsertUserPreferences, type MemoryEntry, type InsertMemoryEntry } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, and } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -10,6 +10,11 @@ export interface IStorage {
   clearChatHistory(userId: string): Promise<void>;
   getUserPreferences(userId: string): Promise<UserPreferences | undefined>;
   upsertUserPreferences(prefs: InsertUserPreferences): Promise<UserPreferences>;
+  getMemoryEntries(userId: string): Promise<MemoryEntry[]>;
+  addMemoryEntry(entry: InsertMemoryEntry): Promise<MemoryEntry>;
+  updateMemoryEntry(id: string, value: string): Promise<MemoryEntry>;
+  deleteMemoryEntry(id: string): Promise<void>;
+  getMemoryEntryByKey(userId: string, key: string): Promise<MemoryEntry | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -73,6 +78,49 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  async getMemoryEntries(userId: string): Promise<MemoryEntry[]> {
+    const entries = await db
+      .select()
+      .from(memoryEntries)
+      .where(eq(memoryEntries.userId, userId))
+      .orderBy(asc(memoryEntries.key));
+    return entries;
+  }
+
+  async addMemoryEntry(entry: InsertMemoryEntry): Promise<MemoryEntry> {
+    const [memoryEntry] = await db
+      .insert(memoryEntries)
+      .values(entry)
+      .returning();
+    return memoryEntry;
+  }
+
+  async updateMemoryEntry(id: string, value: string): Promise<MemoryEntry> {
+    const [updated] = await db
+      .update(memoryEntries)
+      .set({ value, updatedAt: new Date() })
+      .where(eq(memoryEntries.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteMemoryEntry(id: string): Promise<void> {
+    await db.delete(memoryEntries).where(eq(memoryEntries.id, id));
+  }
+
+  async getMemoryEntryByKey(userId: string, key: string): Promise<MemoryEntry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(memoryEntries)
+      .where(
+        and(
+          eq(memoryEntries.userId, userId),
+          eq(memoryEntries.key, key)
+        )
+      );
+    return entry;
   }
 }
 

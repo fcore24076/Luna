@@ -47,6 +47,7 @@ interface Message {
   trackInfo?: { name: string; artist: string };
   usedCalendar?: boolean;
   calendarEvent?: CalendarEventInfo;
+  usedMemory?: boolean;
 }
 
 interface ChatResponse {
@@ -58,6 +59,7 @@ interface ChatResponse {
   usedCalendar?: boolean;
   calendarEvent?: CalendarEventInfo;
   trackInfo?: { name: string; artist: string; albumCover?: string };
+  usedMemory?: boolean;
 }
 
 interface DbChatMessage {
@@ -236,6 +238,7 @@ export function Chatbot() {
             name: data.trackInfo.name,
             artist: data.trackInfo.artist
           } : undefined,
+          usedMemory: data.usedMemory,
         },
       ]);
       
@@ -633,7 +636,30 @@ export function Chatbot() {
           flex-shrink: 0;
           margin-top: 2px;
         }
-        
+
+        .luna-memory-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+          height: 20px;
+          margin-right: 6px;
+          color: #a78bfa;
+          position: relative;
+          animation: brainGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes brainGlow {
+          0%, 100% {
+            filter: drop-shadow(0 0 2px rgba(167, 139, 250, 0.5));
+            opacity: 1;
+          }
+          50% {
+            filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.9));
+            opacity: 0.85;
+          }
+        }
+
         .luna-calendar-event-card {
           display: flex;
           align-items: center;
@@ -1164,6 +1190,17 @@ export function Chatbot() {
                             <line x1="16" y1="2" x2="16" y2="6"></line>
                             <line x1="8" y1="2" x2="8" y2="6"></line>
                             <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                        </span>
+                      )}
+                      {msg.usedMemory && (
+                        <span className="luna-memory-icon" title="Erinnerung gespeichert">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 2a10 10 0 0 1 7.07 17.07" />
+                            <path d="M12 2a10 10 0 0 0-7.07 17.07" />
+                            <circle cx="12" cy="12" r="3" fill="currentColor" />
+                            <path d="M12 9v6" />
+                            <path d="M9 12h6" />
                           </svg>
                         </span>
                       )}

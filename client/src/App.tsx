@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Setup from "@/pages/setup";
 import Settings from "@/pages/settings";
+import Memory from "@/pages/memory";
 import WhatsNew from "@/pages/whats-new";
 import Datenschutz from "@/pages/datenschutz";
 import Player from "@/pages/player";
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/setup" component={Setup} />
       <Route path="/player" component={Player} />
       <Route path="/settings" component={Settings} />
+      <Route path="/memory" component={Memory} />
       <Route path="/whats-new" component={WhatsNew} />
       <Route path="/datenschutz" component={Datenschutz} />
       <Route component={NotFound} />
