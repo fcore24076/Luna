@@ -60,6 +60,78 @@ export async function initializeDatabase() {
         );
       `);
 
+      // Create chat_messages table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS chat_messages (
+          id varchar PRIMARY KEY,
+          user_id varchar NOT NULL,
+          role varchar(20) NOT NULL,
+          content text NOT NULL,
+          created_at timestamp DEFAULT now()
+        );
+      `);
+
+      // Create index on user_id for chat_messages
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS IDX_chat_user ON chat_messages (user_id);
+      `);
+
+      // Create user_preferences table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS user_preferences (
+          user_id varchar PRIMARY KEY,
+          nickname varchar,
+          favorite_genres text[],
+          favorite_artists text[],
+          music_mood varchar,
+          autoplay_enabled text DEFAULT 'false',
+          setup_completed timestamp,
+          created_at timestamp DEFAULT now(),
+          updated_at timestamp DEFAULT now()
+        );
+      `);
+
+      // Create google_calendar_tokens table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS google_calendar_tokens (
+          user_id varchar PRIMARY KEY,
+          access_token text NOT NULL,
+          refresh_token text NOT NULL,
+          expires_at bigint NOT NULL,
+          email varchar
+        );
+      `);
+
+      // Create oauth_states table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS oauth_states (
+          state varchar PRIMARY KEY,
+          user_id varchar NOT NULL,
+          created_at timestamp DEFAULT now()
+        );
+      `);
+
+      // Create memory_entries table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS memory_entries (
+          id varchar PRIMARY KEY,
+          user_id varchar NOT NULL,
+          key varchar(255) NOT NULL,
+          value text NOT NULL,
+          created_at timestamp DEFAULT now(),
+          updated_at timestamp DEFAULT now()
+        );
+      `);
+
+      // Create indexes on memory_entries
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS IDX_memory_user ON memory_entries (user_id);
+      `);
+
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS IDX_memory_user_key ON memory_entries (user_id, key);
+      `);
+
       console.log("Database schema initialized successfully");
     } finally {
       client.release();
